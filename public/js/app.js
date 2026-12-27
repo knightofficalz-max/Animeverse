@@ -4,13 +4,26 @@ const html = window.htm.bind(window.React.createElement);
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const GALLERY_SOURCES = [
+  { id: 'all', label: 'All APIs', tag: 'anime' },
+  { id: 'wallhaven', label: 'Wallhaven HD', tag: 'anime' },
+  { id: 'konachan', label: 'Konachan Safe', tag: 'scenery' },
+  { id: 'danbooru', label: 'Danbooru Safe', tag: '1girl' },
+  { id: 'zerochan', label: 'Zerochan', tag: 'Naruto' },
   { id: 'nekos_best', label: 'Nekos.best', tag: 'neko' },
   { id: 'waifu_pics', label: 'Waifu.pics', tag: 'waifu' },
   { id: 'waifu_im', label: 'Waifu.im', tag: 'maid' },
-  { id: 'wallhaven', label: 'Wallhaven', tag: 'anime' },
-  { id: 'danbooru', label: 'Danbooru Safe', tag: '1girl' },
-  { id: 'konachan', label: 'Konachan Safe', tag: 'scenery' },
-  { id: 'zerochan', label: 'Zerochan', tag: 'Naruto' },
+  { id: 'nekos_life', label: 'Nekos.life', tag: 'wallpaper' },
+];
+const WALLPAPER_CATEGORIES = [
+  { label: 'All Wallpapers', source: 'all', tag: 'anime' },
+  { label: 'Monochrome / B&W', source: 'wallhaven', tag: 'monochrome anime' },
+  { label: 'Anime Scenery', source: 'konachan', tag: 'scenery' },
+  { label: 'Cyberpunk', source: 'wallhaven', tag: 'cyberpunk anime' },
+  { label: 'Shonen Characters', source: 'zerochan', tag: 'Jujutsu Kaisen' },
+  { label: 'Studio Ghibli Art', source: 'wallhaven', tag: 'studio ghibli' },
+  { label: 'Waifu & Neko', source: 'nekos_best', tag: 'neko' },
+  { label: 'Reactions & GIFs', source: 'nekos_best', tag: 'hug' },
+  { label: 'Night Sky', source: 'danbooru', tag: 'night_sky' },
 ];
 const KNIGHT_SITES = [
   { name: 'Knight LTD', url: 'https://knightltd.cyou/' },
@@ -73,8 +86,9 @@ function App() {
   const [day, setDay] = useState('monday');
   const [schedule, setSchedule] = useState([]);
 
-  const [galSource, setGalSource] = useState('nekos_best');
-  const [galTag, setGalTag] = useState('neko');
+  const [galSource, setGalSource] = useState('all');
+  const [galTag, setGalTag] = useState('anime');
+  const [galCat, setGalCat] = useState('All Wallpapers');
   const [gallery, setGallery] = useState([]);
 
   const [musicQ, setMusicQ] = useState('');
@@ -143,7 +157,7 @@ function App() {
     if (tab === 'schedule') api(`/api/anime/schedule?day=${day}`).then((d) => setSchedule(d.items || []));
     if (tab === 'gallery') api(`/api/gallery?source=${galSource}&tag=${encodeURIComponent(galTag)}`).then((d) => setGallery(d.items || []));
     if (tab === 'music') api(`/api/music?q=${encodeURIComponent(musicQ)}`).then((d) => setThemes(d.items || []));
-  }, [tab, day, galSource]);
+  }, [tab, day, galSource, galTag]);
 
   const runSearch = async (e) => {
     e.preventDefault();
@@ -441,12 +455,26 @@ function App() {
         ${tab === 'gallery' && html`
           <section className="section">
             <div className="section-head">
-              <h2 className="section-title">SFW Anime Art & Wallpapers</h2>
-              <div className="chip-row">
-                ${GALLERY_SOURCES.map((s) => html`
-                  <button key=${s.id} className=${`chip ${galSource === s.id ? 'active' : ''}`} onClick=${() => { setGalSource(s.id); setGalTag(s.tag); }}>${s.label}</button>
-                `)}
+              <div>
+                <h2 className="section-title">SFW Anime Wallpapers & Art Hub</h2>
+                <p style=${{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: '4px' }}>
+                  Aggregated from Wallhaven, Konachan, Danbooru, Zerochan, Nekos.best, Waifu.pics, Waifu.im & Nekos.life
+                </p>
               </div>
+              <form className="chip-row" onSubmit=${(e) => { e.preventDefault(); api(`/api/gallery?source=${galSource}&tag=${encodeURIComponent(galTag)}`).then((d) => setGallery(d.items || [])); }}>
+                <input className="chip" style=${{ minWidth: '180px', color: '#fff', textAlign: 'left' }} placeholder="Custom tag..." value=${galTag} onInput=${(e) => setGalTag(e.target.value)} />
+                <button className="chip active" type="submit">Load</button>
+              </form>
+            </div>
+            <div className="chip-row" style=${{ marginBottom: '12px' }}>
+              ${WALLPAPER_CATEGORIES.map((c) => html`
+                <button key=${c.label} className=${`chip ${galCat === c.label ? 'active' : ''}`} onClick=${() => { setGalCat(c.label); setGalSource(c.source); setGalTag(c.tag); }}>${c.label}</button>
+              `)}
+            </div>
+            <div className="chip-row" style=${{ marginBottom: '20px' }}>
+              ${GALLERY_SOURCES.map((s) => html`
+                <button key=${s.id} className=${`chip ${galSource === s.id ? 'active' : ''}`} onClick=${() => { setGalSource(s.id); setGalTag(s.tag); setGalCat(''); }}>${s.label}</button>
+              `)}
             </div>
             <div className="grid-cards">
               ${gallery.map((g, i) => html`

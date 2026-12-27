@@ -331,69 +331,95 @@ def get_quote() -> dict[str, str]:
     }
 
 
-def get_gallery(source: str = "nekos_best", tag: str = "neko") -> list[dict[str, str]]:
+def _fetch_single_gallery_source(source: str, tag: str) -> list[dict[str, str]]:
     safe_tag = urllib.parse.quote(tag.lower())
+    items: list[dict[str, str]] = []
+    try:
+        if source == "waifu_pics":
+            base = os.environ.get("WAIFU_PICS_API_URL", "").strip()
+            if base:
+                # /many/sfw/<tag> returns up to 30 SFW images
+                many_url = base.replace("/sfw", "/many/sfw") + f"/{safe_tag}"
+                try:
+                    res = _http_json(many_url, method="POST", body={}, timeout=8)
+                    for u in res.get("files", [])[:12]:
+                        items.append({"url": u, "source": "Waifu.pics", "artist": tag})
+                except Exception:
+                    res = _http_json(f"{base}/{safe_tag}", timeout=6)
+                    if res.get("url"):
+                        items.append({"url": res["url"], "source": "Waifu.pics", "artist": tag})
+        elif source == "waifu_im":
+            base = os.environ.get("WAIFU_IM_API_URL", "").strip()
+            if base:
+                res = _http_json(f"{base}/search?is_nsfw=false&many=true", timeout=8)
+                for img in res.get("images", [])[:12]:
+                    items.append({"url": img["url"], "source": "Waifu.im", "artist": (img.get("artist") or {}).get("name", "Community")})
+        elif source == "nekos_best":
+            base = os.environ.get("NEKOS_BEST_API_URL", "").strip()
+            if base:
+                res = _http_json(f"{base}/{safe_tag}?amount=12", timeout=8)
+                for img in res.get("results", []):
+                    items.append({"url": img["url"], "source": "Nekos.best", "artist": img.get("artist_name") or img.get("anime_name") or "SFW"})
+        elif source == "nekos_life":
+            base = os.environ.get("NEKOS_LIFE_API_URL", "").strip()
+            if base:
+                res = _http_json(f"{base}/img/{safe_tag}", timeout=6)
+                if res.get("url"):
+                    items.append({"url": res["url"], "source": "Nekos.life", "artist": tag})
+        elif source == "danbooru":
+            base = os.environ.get("DANBOORU_API_URL", "").strip()
+            if base:
+                res = _http_json(f"{base}/posts.json?tags=rating:general+{safe_tag}&limit=12", timeout=8)
+                for p in res:
+                    if p.get("file_url"):
+                        items.append({"url": p["file_url"], "source": "Danbooru Safe", "artist": p.get("tag_string_artist") or tag})
+        elif source == "konachan":
+            base = os.environ.get("KONACHAN_API_URL", "").strip()
+            if base:
+                res = _http_json(f"{base}/post.json?tags=rating:safe+{safe_tag}&limit=12", timeout=8)
+                for p in res:
+                    if p.get("sample_url") or p.get("file_url"):
+                        items.append({"url": p.get("sample_url") or p["file_url"], "source": "Konachan Safe", "artist": p.get("author") or "Wallpaper"})
+        elif source == "zerochan":
+            base = os.environ.get("ZEROCHAN_API_URL", "").strip()
+            if base:
+                res = _http_json(f"{base}/{urllib.parse.quote(tag)}?json&l=12", timeout=8)
+                for p in res.get("items", []):
+                    if p.get("thumbnail"):
+                        items.append({"url": p["thumbnail"], "source": "Zerochan", "artist": p.get("tag") or tag})
+        elif source == "wallhaven":
+            base = os.environ.get("WALLHAVEN_API_URL", "").strip()
+            key = os.environ.get("WALLHAVEN_API_KEY", "").strip()
+            if base:
+                key_q = f"&apikey={key}" if key else ""
+                res = _http_json(f"{base}/search?q={safe_tag}&categories=010&purity=100&sorting=toplist{key_q}", timeout=8)
+                for p in res.get("data", [])[:12]:
+                    items.append({"url": p["path"], "source": "Wallhaven", "artist": p.get("resolution", "HD")})
+    except Exception:
+        pass
+    return items
 
+
+def get_gallery(source: str = "all", tag: str = "anime") -> list[dict[str, str]]:
     def _load():
-        items: list[dict[str, str]] = []
-        try:
-            if source == "waifu_pics":
-                base = os.environ.get("WAIFU_PICS_API_URL", "").strip()
-                if base:
-                    res = _http_json(f"{base}/{safe_tag}")
-                    if res.get("url"):
-                        items.append({"url": res["url"], "source": "Waifu.pics", "artist": "SFW"})
-            elif source == "waifu_im":
-                base = os.environ.get("WAIFU_IM_API_URL", "").strip()
-                if base:
-                    res = _http_json(f"{base}/search?is_nsfw=false&many=true")
-                    for img in res.get("images", [])[:12]:
-                        items.append({"url": img["url"], "source": "Waifu.im", "artist": (img.get("artist") or {}).get("name", "Community")})
-            elif source == "nekos_best":
-                base = os.environ.get("NEKOS_BEST_API_URL", "").strip()
-                if base:
-                    res = _http_json(f"{base}/{safe_tag}?amount=12")
-                    for img in res.get("results", []):
-                        items.append({"url": img["url"], "source": "Nekos.best", "artist": img.get("artist_name") or img.get("anime_name") or "SFW"})
-            elif source == "nekos_life":
-                base = os.environ.get("NEKOS_LIFE_API_URL", "").strip()
-                if base:
-                    res = _http_json(f"{base}/img/{safe_tag}")
-                    if res.get("url"):
-                        items.append({"url": res["url"], "source": "Nekos.life", "artist": "SFW"})
-            elif source == "danbooru":
-                base = os.environ.get("DANBOORU_API_URL", "").strip()
-                if base:
-                    res = _http_json(f"{base}/posts.json?tags=rating:general+{safe_tag}&limit=12")
-                    for p in res:
-                        if p.get("file_url"):
-                            items.append({"url": p["file_url"], "source": "Danbooru (General)", "artist": p.get("tag_string_artist", "Artist")})
-            elif source == "konachan":
-                base = os.environ.get("KONACHAN_API_URL", "").strip()
-                if base:
-                    res = _http_json(f"{base}/post.json?tags=rating:safe+{safe_tag}&limit=12")
-                    for p in res:
-                        if p.get("sample_url") or p.get("file_url"):
-                            items.append({"url": p.get("sample_url") or p["file_url"], "source": "Konachan (Safe)", "artist": p.get("author", "Wallpaper")})
-            elif source == "zerochan":
-                base = os.environ.get("ZEROCHAN_API_URL", "").strip()
-                if base:
-                    res = _http_json(f"{base}/{safe_tag}?json&l=12")
-                    for p in res.get("items", []):
-                        items.append({"url": p.get("thumbnail", ""), "source": "Zerochan", "artist": p.get("tag", tag)})
-            elif source == "wallhaven":
-                base = os.environ.get("WALLHAVEN_API_URL", "").strip()
-                key = os.environ.get("WALLHAVEN_API_KEY", "").strip()
-                if base:
-                    key_q = f"&apikey={key}" if key else ""
-                    res = _http_json(f"{base}/search?q={safe_tag}&categories=010&purity=100&sorting=toplist{key_q}")
-                    for p in res.get("data", [])[:12]:
-                        items.append({"url": p["path"], "source": "Wallhaven", "artist": p.get("resolution", "HD")})
-        except Exception:
-            pass
-        return items
+        if source != "all":
+            return _fetch_single_gallery_source(source, tag)
+        from concurrent.futures import ThreadPoolExecutor
+        plan = [
+            ("wallhaven", tag),
+            ("konachan", "scenery" if tag == "anime" else tag),
+            ("nekos_best", "neko" if tag == "anime" else "waifu"),
+            ("waifu_im", "waifu"),
+            ("danbooru", "scenery" if tag == "anime" else tag),
+            ("waifu_pics", "waifu"),
+        ]
+        combined: list[dict[str, str]] = []
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for res in pool.map(lambda pair: _fetch_single_gallery_source(pair[0], pair[1]), plan):
+                combined.extend(res[:6])
+        return combined[:28]
 
-    return _cached(f"gallery:{source}:{safe_tag}", 300, _load)
+    return _cached(f"gallery:{source}:{tag.lower()}", 300, _load)
 
 
 def get_anime_themes(query: str = "") -> list[dict[str, Any]]:
