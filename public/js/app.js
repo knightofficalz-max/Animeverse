@@ -87,6 +87,8 @@ function App() {
   const [searchQ, setSearchQ] = useState('');
   const [searchKind, setSearchKind] = useState('anime');
   const [searchResults, setSearchResults] = useState([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchBusy, setSearchBusy] = useState(false);
 
   const [day, setDay] = useState('monday');
   const [schedule, setSchedule] = useState([]);
@@ -154,9 +156,32 @@ function App() {
 
   useEffect(() => {
     const onPop = () => setTab(ROUTE_TO_TAB[window.location.pathname] || 'discover');
+    const onKey = (e) => {
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA')) {
+        e.preventDefault();
+        setSearchOpen(true);
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+      }
+    };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!searchOpen || !searchQ.trim()) return;
+    const t = setTimeout(async () => {
+      setSearchBusy(true);
+      const d = await api(`/api/anime/search?q=${encodeURIComponent(searchQ)}&kind=${searchKind}`);
+      setSearchResults(d.items || []);
+      setSearchBusy(false);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchQ, searchKind, searchOpen]);
 
   useEffect(() => {
     fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: window.location.pathname }) }).catch(() => {});
@@ -323,15 +348,12 @@ function App() {
           </nav>
 
           <div className="nav-right">
-            <form className="nav-search" onSubmit=${runSearch}>
+            <button className="nav-search-pill" onClick=${() => setSearchOpen(true)}>
               <i className="fa-solid fa-magnifying-glass"></i>
-              <input
-                placeholder="Search anime, manga..."
-                value=${searchQ}
-                onInput=${(e) => setSearchQ(e.target.value)}
-              />
-            </form>
-            <button className="circle-btn mobile-search-btn" onClick=${() => navigate('search')} aria-label="Search">
+              <span>Search anime, manga...</span>
+              <span className="kbd-hint">/</span>
+            </button>
+            <button className="circle-btn mobile-search-btn" onClick=${() => setSearchOpen(true)} aria-label="Search">
               <i className="fa-solid fa-magnifying-glass"></i>
             </button>
             <button className="menu-trigger" onClick=${() => setMenuOpen(true)}>
@@ -898,6 +920,52 @@ function App() {
         </div>
       `}
 
+      ${searchOpen && html`
+        <div className="search-overlay" onClick=${() => setSearchOpen(false)}>
+          <div className="search-palette" onClick=${(e) => e.stopPropagation()}>
+            <form className="search-palette-top" onSubmit=${(e) => { setSearchOpen(false); runSearch(e); }}>
+              <i className="fa-solid fa-magnifying-glass" style=${{ color: 'var(--muted)' }}></i>
+              <input
+                autoFocus
+                placeholder="Search anime, manga, characters..."
+                value=${searchQ}
+                onInput=${(e) => setSearchQ(e.target.value)}
+              />
+              ${searchQ && html`<button type="button" className="section-link" onClick=${() => { setSearchQ(''); setSearchResults([]); }}>Clear</button>`}
+              <button type="button" className="circle-btn" onClick=${() => setSearchOpen(false)}>✕</button>
+            </form>
+            <div className="search-palette-tabs">
+              ${['anime', 'manga', 'character', 'kitsu', 'shikimori'].map((k) => html`
+                <button key=${k} className=${`chip ${searchKind === k ? 'active' : ''}`} onClick=${() => setSearchKind(k)}>${k.toUpperCase()}</button>
+              `)}
+            </div>
+            <div className="search-palette-body">
+              ${!searchQ.trim() && html`
+                <div>
+                  <div style=${{ fontSize: '0.74rem', color: 'var(--muted)', marginBottom: '10px', textTransform: 'uppercase' }}>Popular Searches</div>
+                  <div className="chip-row">
+                    ${['Chainsaw Man', 'Frieren', 'Solo Leveling', 'Dandadan', 'One Piece', 'Jujutsu Kaisen'].map((term) => html`
+                      <button key=${term} className="chip" onClick=${() => setSearchQ(term)}>${term}</button>
+                    `)}
+                  </div>
+                </div>
+              `}
+              ${searchBusy && html`<div className="skeleton" style=${{ height: '64px' }}></div>`}
+              ${searchQ.trim() && !searchBusy && searchResults.slice(0, 8).map((r) => html`
+                <div key=${`${r.source}-${r.id}`} className="search-hit" onClick=${() => { setSearchOpen(false); openMediaDetail(r); }}>
+                  ${r.cover ? html`<img src=${r.cover} alt=${r.title} />` : html`<div style=${{ width: '48px', height: '64px', background: '#151515' }}></div>`}
+                  <div>
+                    <h4>${r.title}</h4>
+                    <span>${r.source.toUpperCase()} · ${r.episodes || 'Info'}</span>
+                  </div>
+                  <span style=${{ fontSize: '0.8rem', fontWeight: 700 }}>★ ${r.score || '—'}</span>
+                </div>
+              `)}
+            </div>
+          </div>
+        </div>
+      `}
+
       ${menuOpen && html`
         <div className="drawer-backdrop" onClick=${() => setMenuOpen(false)}>
           <aside className="drawer-panel" onClick=${(e) => e.stopPropagation()}>
@@ -1084,7 +1152,7 @@ function App() {
         <button className=${`mb-btn ${tab === 'discover' ? 'active' : ''}`} onClick=${() => navigate('discover')}>
           <i className="fa-solid fa-compass"></i><span>Discover</span>
         </button>
-        <button className=${`mb-btn ${tab === 'search' ? 'active' : ''}`} onClick=${() => navigate('search')}>
+        <button className=${`mb-btn ${searchOpen || tab === 'search' ? 'active' : ''}`} onClick=${() => setSearchOpen(true)}>
           <i className="fa-solid fa-magnifying-glass"></i><span>Search</span>
         </button>
         <button className=${`mb-btn ${tab === 'gallery' ? 'active' : ''}`} onClick=${() => navigate('gallery')}>
