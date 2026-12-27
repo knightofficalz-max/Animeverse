@@ -199,9 +199,16 @@ function App() {
 
   useEffect(() => {
     if (window.gsap && tab === 'discover') {
-      window.gsap.fromTo('.hero-title', { y: 12, opacity: 0.4 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' });
+      window.gsap.fromTo('.hero-title', { y: 16, opacity: 0.2 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' });
+      window.gsap.fromTo('.hero-desc', { y: 10, opacity: 0.2 }, { y: 0, opacity: 1, duration: 0.55, delay: 0.08, ease: 'power2.out' });
+      window.gsap.fromTo('.hero-actions', { y: 8, opacity: 0.3 }, { y: 0, opacity: 1, duration: 0.5, delay: 0.14, ease: 'power2.out' });
     }
   }, [slide, tab]);
+
+  useEffect(() => {
+    if (!window.gsap) return;
+    window.gsap.fromTo('.section', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, stagger: 0.08, ease: 'power2.out' });
+  }, [tab, trending.length]);
 
   useEffect(() => {
     if (tab === 'schedule') api(`/api/anime/schedule?day=${day}`).then((d) => setSchedule(d.items || []));

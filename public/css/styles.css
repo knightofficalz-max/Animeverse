@@ -57,6 +57,15 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .orbital-ring.r2 { width: 620px; height: 620px; top: -270px; right: -110px; border-style: dashed; animation-direction: reverse; animation-duration: 45s; }
 
 @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes kenBurns {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  50% { transform: scale(1.07) translate3d(-1%, -1%, 0); }
+  100% { transform: scale(1) translate3d(0, 0, 0); }
+}
+@keyframes drawerSlideIn {
+  from { transform: translateX(100%); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -206,10 +215,24 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(65%) contrast(1.12);
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+  filter: grayscale(55%) contrast(1.14);
+  animation: kenBurns 18s ease-in-out infinite;
+  transition: filter 0.4s ease;
 }
-.hero-feature:hover .hero-bg { transform: scale(1.03); filter: grayscale(15%) contrast(1.08); }
+.hero-bg-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -55deg,
+    transparent,
+    transparent 18px,
+    rgba(255, 255, 255, 0.025) 18px,
+    rgba(255, 255, 255, 0.025) 19px
+  );
+  pointer-events: none;
+}
+.hero-feature:hover .hero-bg { filter: grayscale(0%) contrast(1.1); }
 .hero-title {
   font-size: clamp(2rem, 3.8vw, 3.4rem);
   font-weight: 800;
@@ -337,7 +360,20 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   filter: grayscale(40%) contrast(1.06);
   transition: transform 0.5s ease, filter 0.35s ease;
 }
-.poster-card:hover .poster-frame img { transform: scale(1.04); filter: grayscale(0%); }
+.poster-frame::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,0.22), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.55s ease;
+  pointer-events: none;
+}
+.poster-card:hover .poster-frame::after { left: 140%; }
+.poster-card:hover .poster-frame img { transform: scale(1.06); filter: grayscale(0%); }
 .poster-save {
   position: absolute;
   bottom: 10px;
@@ -486,6 +522,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   gap: 22px;
+  animation: drawerSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--hairline); }
 .drawer-group h4 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 10px; }
