@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Console — Animeverse</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    .admin-wrap { max-width: 1240px; margin: 32px auto 72px; padding: 0 24px; position: relative; z-index: 1; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .kpi-val { font-size: 2rem; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .panel-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 20px; margin-bottom: 28px; }
+    .panel-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+    .panel-title { font-size: 1.1rem; font-weight: 800; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .field input, .field select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--ink); }
+    .bar-row { display: flex; align-items: flex-end; gap: 12px; height: 150px; padding-top: 16px; border-bottom: 1px solid var(--border); }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .bar-fill { width: 100%; max-width: 40px; background: var(--ink); border-radius: 6px 6px 0 0; min-height: 6px; transition: height 0.4s ease; }
+    .bar-lbl { font-size: 0.72rem; color: var(--muted); }
+    .tbl { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .tbl th, .tbl td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    .tbl th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    @media (max-width: 900px) { .panel-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="admin-root"></div>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

@@ -64,6 +64,7 @@ function App() {
   const [activeMedia, setActiveMedia] = useState(null);
 
   useEffect(() => {
+    fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: window.location.pathname }) }).catch(() => {});
     api('/api/anime/trending?limit=10').then((d) => setTrending(d.items || []));
     api('/api/anime/seasonal?mode=upcoming&limit=8').then((d) => setUpcoming(d.items || []));
     api('/api/ghibli').then((d) => setGhibli(d.items || []));

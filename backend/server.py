@@ -16,6 +16,7 @@ from backend.env_loader import load_env  # noqa: E402
 load_env()
 
 from backend import anime_services  # noqa: E402
+from backend import analytics  # noqa: E402
 from agent.html_blog_builder import load_blog_index  # noqa: E402
 
 PUBLIC_DIR = BASE_DIR / "public"
@@ -102,6 +103,12 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
         if path == "/api/music":
             return self._send_json({"items": anime_services.get_anime_themes(q("q", ""))})
 
+        if path == "/api/admin/stats":
+            return self._send_json(analytics.get_stats_summary(len(load_blog_index())))
+
+        if path == "/api/admin/config":
+            return self._send_json(analytics.masked_admin_config())
+
         if path == "/api/blogs":
             limit = min(int(q("limit", "60")), 200)
             offset = max(int(q("offset", "0")), 0)
@@ -148,6 +155,22 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
             body = json.loads(raw.decode("utf-8"))
         except Exception:
             body = {}
+
+        if parsed.path == "/api/track":
+            ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+            ua = self.headers.get("User-Agent", "")
+            analytics.record_pageview(body.get("path", "/"), ip, ua)
+            return self._send_json({"ok": True})
+
+        if parsed.path == "/api/admin/login":
+            expected = os.environ.get("ADMIN_PASSWORD", "knight2026")
+            if body.get("password") == expected:
+                return self._send_json({"ok": True})
+            return self._send_json({"ok": False}, 401)
+
+        if parsed.path == "/api/admin/config":
+            analytics.save_admin_config(body)
+            return self._send_json({"ok": True, "config": analytics.masked_admin_config()})
 
         if parsed.path == "/api/scene-search":
             image_url = (body.get("image_url") or "").strip()

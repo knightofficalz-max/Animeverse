@@ -37,10 +37,12 @@ def _slugify(text: str) -> str:
 
 
 def _call_github_model(anime: dict) -> dict | None:
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    endpoint = os.environ.get("GITHUB_AI_ENDPOINT", "https://models.inference.ai.azure.com/chat/completions").strip()
-    model = os.environ.get("GITHUB_AI_MODEL", "gpt-4o-mini").strip()
-    if not token:
+    from backend.analytics import load_admin_config
+    cfg = load_admin_config()
+    token = (cfg.get("ai_api_key") or os.environ.get("GITHUB_TOKEN", "")).strip()
+    endpoint = (cfg.get("ai_endpoint") or os.environ.get("GITHUB_AI_ENDPOINT", "https://models.inference.ai.azure.com/chat/completions")).strip()
+    model = (cfg.get("ai_model") or os.environ.get("GITHUB_AI_MODEL", "gpt-4o-mini")).strip()
+    if not token or not endpoint:
         return None
 
     user_msg = (
