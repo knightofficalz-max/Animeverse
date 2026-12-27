@@ -136,18 +136,22 @@ function App() {
 
   useEffect(() => {
     fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: window.location.pathname }) }).catch(() => {});
-    api('/api/anime/trending?limit=10').then((d) => setTrending(d.items || []));
-    api('/api/anime/seasonal?mode=upcoming&limit=8').then((d) => setUpcoming(d.items || []));
-    api('/api/ghibli').then((d) => setGhibli(d.items || []));
-    api('/api/quote').then((d) => setQuote(d));
-    api('/api/blogs?limit=60').then((d) => {
-      setBlogs(d.items || []);
-      if (window.location.pathname.startsWith('/blog/')) {
-        const slug = window.location.pathname.replace('/blog/', '').replace(/\/$/, '');
-        api(`/api/blogs/${encodeURIComponent(slug)}`).then((b) => { if (b && b.title) setActiveBlog(b); });
-      }
+    api('/api/bootstrap').then((d) => {
+      setTrending(d.trending || []);
+      setUpcoming(d.upcoming || []);
+      setGhibli(d.ghibli || []);
+      setQuote(d.quote || null);
+      setBlogs(d.blogs || []);
     });
   }, []);
+
+  const openMediaDetail = async (item) => {
+    setActiveMedia(item);
+    if (item && item.id && (item.source === 'anilist' || item.source === 'jikan')) {
+      const full = await api(`/api/anime/detail?id=${encodeURIComponent(item.id)}&source=${item.source}`);
+      if (full && full.title) setActiveMedia(full);
+    }
+  };
 
   useEffect(() => {
     if (trending.length < 2) return;
@@ -265,6 +269,9 @@ function App() {
                 onInput=${(e) => setSearchQ(e.target.value)}
               />
             </form>
+            <button className="circle-btn mobile-search-btn" onClick=${() => navigate('search')} aria-label="Search">
+              <i className="fa-solid fa-magnifying-glass"></i>
+            </button>
             <button className="menu-trigger" onClick=${() => setMenuOpen(true)}>
               <i className="fa-solid fa-bars"></i> Menu
             </button>
@@ -310,7 +317,7 @@ function App() {
                   </div>
                   <p className="hero-desc">${currentHero.synopsis}</p>
                   <div className="hero-actions">
-                    <button className="btn-pill primary" onClick=${() => setActiveMedia(currentHero)}>
+                    <button className="btn-pill primary" onClick=${() => openMediaDetail(currentHero)}>
                       <i className="fa-solid fa-play"></i> Explore Details
                     </button>
                     ${currentHero.trailer && html`
@@ -350,7 +357,7 @@ function App() {
                 <i className="fa-solid fa-fire"></i>
               </div>
               ${trending.slice(0, 5).map((item, idx) => html`
-                <div key=${item.id} className="rank-item" onClick=${() => setActiveMedia(item)}>
+                <div key=${item.id} className="rank-item" onClick=${() => openMediaDetail(item)}>
                   <div className="rank-num">0${idx + 1}</div>
                   <img className="rank-thumb" src=${item.cover} alt=${item.title} />
                   <div className="rank-meta">
@@ -414,7 +421,7 @@ function App() {
             </div>
             <div className="grid-cards">
               ${upcoming.map((a) => html`
-                <article key=${a.id} className="media-card" onClick=${() => setActiveMedia(a)}>
+                <article key=${a.id} className="media-card" onClick=${() => openMediaDetail(a)}>
                   <img src=${a.cover} alt=${a.title} loading="lazy" />
                   <div className="media-body">
                     <h3>${a.title}</h3>
@@ -775,6 +782,11 @@ function App() {
               <button className="circle-btn" onClick=${() => setMenuOpen(false)}>✕</button>
             </div>
 
+            <form className="nav-search" style=${{ display: 'flex', width: '100%' }} onSubmit=${(e) => { setMenuOpen(false); runSearch(e); }}>
+              <i className="fa-solid fa-magnifying-glass"></i>
+              <input placeholder="Search anime, manga, characters..." value=${searchQ} onInput=${(e) => setSearchQ(e.target.value)} />
+            </form>
+
             <div className="drawer-group">
               <h4>Anime, Manga & Characters</h4>
               <div className="drawer-grid">
@@ -850,12 +862,34 @@ function App() {
               ${activeMedia.cover && html`<img src=${activeMedia.cover} alt=${activeMedia.title} style=${{ width: '100%', borderRadius: '12px' }} />`}
               <div>
                 <h2 style=${{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '10px' }}>${activeMedia.title}</h2>
-                <p style=${{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: '14px' }}>${activeMedia.synopsis}</p>
-                <div style=${{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                  Score: ${activeMedia.score || 'TBA'} · Episodes: ${activeMedia.episodes || 'TBA'} · Source: ${activeMedia.source || 'Archive'}
+                <div className="hero-meta-row" style=${{ marginBottom: '12px' }}>
+                  ${activeMedia.studio && html`<span className="hero-meta-pill">${activeMedia.studio}</span>`}
+                  ${(activeMedia.genres || []).slice(0, 4).map((g) => html`<span key=${g} className="hero-meta-pill">${g}</span>`)}
                 </div>
+                <p style=${{ color: '#d4d4d4', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: '14px' }}>${activeMedia.synopsis}</p>
+                <div style=${{ fontSize: '0.82rem', color: 'var(--muted)', marginBottom: '14px' }}>
+                  Score: ★ ${activeMedia.score || 'TBA'} · Episodes: ${activeMedia.episodes || 'TBA'} · Status: ${activeMedia.status || activeMedia.format || 'Anime'}
+                </div>
+                ${activeMedia.trailer && html`
+                  <a className="btn-pill primary" href=${activeMedia.trailer} target="_blank" rel="noopener">
+                    <i className="fa-brands fa-youtube"></i> Watch Trailer
+                  </a>
+                `}
               </div>
             </div>
+            ${activeMedia.characters && activeMedia.characters.length > 0 && html`
+              <div style=${{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
+                <h4 style=${{ fontSize: '0.84rem', color: 'var(--muted)', marginBottom: '10px', textTransform: 'uppercase' }}>Main Characters</h4>
+                <div style=${{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '10px' }}>
+                  ${activeMedia.characters.map((c, idx) => html`
+                    <div key=${idx} style=${{ textAlign: 'center', fontSize: '0.78rem' }}>
+                      <img src=${c.image} alt=${c.name} style=${{ width: '100%', aspectRatio: '1/1', objectFit: 'cover', borderRadius: '10px', marginBottom: '6px' }} />
+                      <div>${c.name}</div>
+                    </div>
+                  `)}
+                </div>
+              </div>
+            `}
           </div>
         </div>
       `}

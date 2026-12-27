@@ -473,3 +473,105 @@ def trace_scene(image_url: str) -> dict[str, Any]:
         return {"matches": matches}
     except Exception as exc:
         return {"error": str(exc), "matches": []}
+
+
+def get_anime_detail(anime_id: str, source: str = "anilist") -> dict[str, Any]:
+    def _load():
+        if source == "anilist":
+            q = """
+            query ($id: Int) {
+              Media(id: $id, type: ANIME) {
+                id
+                title { romaji english native }
+                description(asHtml: false)
+                coverImage { extraLarge large }
+                bannerImage
+                averageScore
+                episodes
+                duration
+                status
+                season
+                seasonYear
+                format
+                genres
+                trailer { id site }
+                studios(isMain: true) { nodes { name } }
+                characters(perPage: 6, sort: ROLE) {
+                  nodes { name { full } image { medium } }
+                }
+              }
+            }
+            """
+            try:
+                res = _anilist_query(q, {"id": int(anime_id)})
+                m = res.get("data", {}).get("Media")
+                if m:
+                    return {
+                        "id": m["id"],
+                        "source": "anilist",
+                        "title": m["title"].get("english") or m["title"].get("romaji"),
+                        "native_title": m["title"].get("native"),
+                        "synopsis": (m.get("description") or "").replace("<br>", " ").replace("<i>", "").replace("</i>", ""),
+                        "cover": m["coverImage"].get("extraLarge") or m["coverImage"].get("large"),
+                        "banner": m.get("bannerImage") or m["coverImage"].get("extraLarge"),
+                        "score": round((m.get("averageScore") or 80) / 10, 1),
+                        "episodes": m.get("episodes"),
+                        "duration": m.get("duration"),
+                        "status": m.get("status"),
+                        "year": m.get("seasonYear"),
+                        "format": m.get("format"),
+                        "genres": m.get("genres", []),
+                        "studio": (m.get("studios", {}).get("nodes") or [{}])[0].get("name", "Studio"),
+                        "trailer": f"https://www.youtube.com/watch?v={m['trailer']['id']}" if m.get("trailer") and m["trailer"].get("site") == "youtube" else None,
+                        "characters": [{"name": c["name"]["full"], "image": c["image"]["medium"]} for c in m.get("characters", {}).get("nodes", [])],
+                    }
+            except Exception:
+                pass
+        jikan = os.environ.get("JIKAN_API_URL", "").strip()
+        if jikan:
+            try:
+                a = _http_json(f"{jikan}/anime/{urllib.parse.quote(str(anime_id))}/full", timeout=8).get("data", {})
+                if a:
+                    return {
+                        "id": a.get("mal_id"),
+                        "source": "jikan",
+                        "title": a.get("title_english") or a.get("title"),
+                        "native_title": a.get("title_japanese"),
+                        "synopsis": a.get("synopsis") or "",
+                        "cover": a.get("images", {}).get("jpg", {}).get("large_image_url"),
+                        "banner": a.get("trailer", {}).get("images", {}).get("maximum_image_url"),
+                        "score": a.get("score") or "TBA",
+                        "episodes": a.get("episodes") or "TBA",
+                        "status": a.get("status"),
+                        "year": a.get("year"),
+                        "format": a.get("type"),
+                        "genres": [g["name"] for g in a.get("genres", [])],
+                        "studio": (a.get("studios") or [{}])[0].get("name", "Studio"),
+                        "trailer": a.get("trailer", {}).get("url"),
+                        "characters": [],
+                    }
+            except Exception:
+                pass
+        return {}
+
+    return _cached(f"detail:{source}:{anime_id}", 900, _load)
+
+
+def get_bootstrap_data() -> dict[str, Any]:
+    """Parallel fetch for initial homepage load (1 fast request instead of 5)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _load():
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_tr = pool.submit(get_trending_anime, 10)
+            f_up = pool.submit(get_seasonal_upcoming, "upcoming", 8)
+            f_gh = pool.submit(get_ghibli_films)
+            f_qt = pool.submit(get_quote)
+            return {
+                "trending": f_tr.result(),
+                "upcoming": f_up.result(),
+                "ghibli": f_gh.result(),
+                "quote": f_qt.result(),
+            }
+
+    return _cached("bootstrap", 300, _load)

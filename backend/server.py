@@ -33,13 +33,13 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
         # Concise request logging
         sys.stdout.write(f"[{self.address_string()}] {fmt % args}\n")
 
-    def _send_json(self, payload: object, status: int = 200) -> None:
+    def _send_json(self, payload: object, status: int = 200, cache: str = "no-cache") -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(body)
 
@@ -81,32 +81,43 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
                 "ai_agent_configured": bool(os.environ.get("GITHUB_TOKEN", "").strip()),
             })
 
+        if path == "/api/bootstrap":
+            data = anime_services.get_bootstrap_data()
+            data["blogs"] = load_blog_index()[:60]
+            return self._send_json(data, cache="public, s-maxage=300, stale-while-revalidate=600")
+
+        if path == "/api/anime/detail":
+            return self._send_json(
+                anime_services.get_anime_detail(q("id", ""), q("source", "anilist")),
+                cache="public, s-maxage=600, stale-while-revalidate=1200",
+            )
+
         if path == "/api/anime/trending":
-            return self._send_json({"items": anime_services.get_trending_anime(int(q("limit", "12")))})
+            return self._send_json({"items": anime_services.get_trending_anime(int(q("limit", "12")))}, cache="public, s-maxage=300, stale-while-revalidate=600")
 
         if path == "/api/anime/seasonal":
-            return self._send_json({"items": anime_services.get_seasonal_upcoming(q("mode", "upcoming"), int(q("limit", "12")))})
+            return self._send_json({"items": anime_services.get_seasonal_upcoming(q("mode", "upcoming"), int(q("limit", "12")))}, cache="public, s-maxage=300, stale-while-revalidate=600")
 
         if path == "/api/anime/schedule":
-            return self._send_json({"day": q("day", "monday"), "items": anime_services.get_schedule(q("day", "monday"))})
+            return self._send_json({"day": q("day", "monday"), "items": anime_services.get_schedule(q("day", "monday"))}, cache="public, s-maxage=300, stale-while-revalidate=600")
 
         if path == "/api/anime/search":
             query_str = q("q", "").strip()
             if not query_str:
                 return self._send_json({"query": "", "items": []})
-            return self._send_json(anime_services.search_all(query_str, q("kind", "anime")))
+            return self._send_json(anime_services.search_all(query_str, q("kind", "anime")), cache="public, s-maxage=180, stale-while-revalidate=300")
 
         if path == "/api/ghibli":
-            return self._send_json({"items": anime_services.get_ghibli_films()})
+            return self._send_json({"items": anime_services.get_ghibli_films()}, cache="public, s-maxage=1800, stale-while-revalidate=3600")
 
         if path == "/api/quote":
             return self._send_json(anime_services.get_quote())
 
         if path == "/api/gallery":
-            return self._send_json({"items": anime_services.get_gallery(q("source", "nekos_best"), q("tag", "neko"))})
+            return self._send_json({"items": anime_services.get_gallery(q("source", "all"), q("tag", "anime"))}, cache="public, s-maxage=180, stale-while-revalidate=300")
 
         if path == "/api/music":
-            return self._send_json({"items": anime_services.get_anime_themes(q("q", ""))})
+            return self._send_json({"items": anime_services.get_anime_themes(q("q", ""))}, cache="public, s-maxage=300, stale-while-revalidate=600")
 
         if path == "/api/admin/stats":
             return self._send_json(analytics.get_stats_summary(len(load_blog_index())))
@@ -149,8 +160,8 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
             ctype, _ = mimetypes.guess_type(str(target))
             return self._send_bytes(target.read_bytes(), ctype or "application/octet-stream")
 
-        # SPA fallback
-        return self._serve_spa_with_seo("")
+        # SPA fallback with route-specific SEO injection
+        return self._serve_spa_with_seo(path)
 
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
@@ -212,12 +223,33 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
 
         return self._send_json({"error": "Not found"}, 404)
 
-    def _serve_spa_with_seo(self, slug: str) -> None:
+    def _serve_spa_with_seo(self, route_path: str) -> None:
         index_path = PUBLIC_DIR / "index.html"
         if not index_path.exists():
             return self._send_bytes(b"<h1>Animeverse</h1>", "text/html; charset=utf-8", 200)
         page = index_path.read_text(encoding="utf-8")
-        return self._send_bytes(page.encode("utf-8"), "text/html; charset=utf-8", 200, cache="no-cache")
+        app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
+        seo_map = {
+            "/schedule": ("Weekly Anime Airing Schedule — Animeverse", "Track daily simulcast airing times and episodes across the week."),
+            "/search": ("Multi-API Anime, Manga & Character Search — Animeverse", "Search anime, manga, and characters across AniList, Jikan, MangaDex, Kitsu, and Shikimori."),
+            "/gallery": ("SFW Anime Wallpapers & Art Hub — Animeverse", "Browse monochrome, cyberpunk, scenery, and character wallpapers from 8 SFW anime APIs."),
+            "/music": ("AnimeThemes Openings & Endings — Animeverse", "Watch and discover anime opening and ending theme videos."),
+            "/scene-search": ("Scene AI Search (trace.moe) — Animeverse", "Find the exact anime, episode, and timestamp from any screenshot URL."),
+            "/blogs": ("Anime News, Reviews & Guides — Animeverse", "Read 50+ human-toned anime guides and daily AI-curated upcoming anime news."),
+            "/privacy-policy": ("Privacy Policy — Animeverse", "Privacy policy for Animeverse by Knight LTD."),
+            "/terms": ("Terms & Conditions — Animeverse", "Terms of use and content attribution for Animeverse."),
+            "/sitemap": ("Sitemap — Animeverse", "Browse all sections, tools, and static SEO blog articles on Animeverse."),
+            "/feedback": ("Share Feedback — Animeverse", "Send feedback and feature requests to Animeverse."),
+            "/contact": ("Contact Us — Animeverse", "Contact Animeverse and Knight LTD support."),
+        }
+        clean = route_path.rstrip("/") or "/"
+        if clean in seo_map:
+            title, desc = seo_map[clean]
+            canonical = f"{app_url}{clean}"
+            page = page.replace("<title>Animeverse — All-in-One Anime, Manga, Music & AI News Hub</title>", f"<title>{html.escape(title)}</title>")
+            page = page.replace('content="Discover seasonal and trending anime, manga, weekly schedules, soundtracks, scene search, and daily AI-curated anime news on Animeverse."', f'content="{html.escape(desc)}"')
+            page = page.replace(f'<link rel="canonical" href="{app_url}/" />', f'<link rel="canonical" href="{html.escape(canonical)}" />')
+        return self._send_bytes(page.encode("utf-8"), "text/html; charset=utf-8", 200, cache="public, max-age=60, stale-while-revalidate=300")
 
 
 def main() -> None:

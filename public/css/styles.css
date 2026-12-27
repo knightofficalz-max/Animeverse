@@ -705,12 +705,14 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .eco-pill:hover { border-color: var(--ink); color: var(--ink); background: rgba(255,255,255,0.05); }
 
+.mobile-search-btn { display: none; }
 @media (max-width: 960px) {
   .hero-grid { grid-template-columns: 1fr; }
   .hero-stage { min-height: 440px; padding: 24px; }
   .hero-float-badge { display: none; }
   .footer-grid { grid-template-columns: 1fr; }
   .nav-search { display: none; }
+  .mobile-search-btn { display: grid; }
 }
 @media (max-width: 540px) {
   .grid-cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
