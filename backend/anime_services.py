@@ -597,24 +597,75 @@ def get_anime_detail(anime_id: str, source: str = "anilist") -> dict[str, Any]:
     return _cached(f"detail:{source}:{anime_id}", 900, _load)
 
 
+def get_anime_movies(limit: int = 10) -> list[dict[str, Any]]:
+    def _load():
+        q = """
+        query ($perPage: Int) {
+          Page(page: 1, perPage: $perPage) {
+            media(type: ANIME, format: MOVIE, sort: SCORE_DESC, isAdult: false) {
+              id
+              title { romaji english }
+              description(asHtml: false)
+              coverImage { extraLarge large }
+              averageScore
+              episodes
+              seasonYear
+              genres
+              studios(isMain: true) { nodes { name } }
+              trailer { id site }
+            }
+          }
+        }
+        """
+        try:
+            res = _anilist_query(q, {"perPage": limit})
+            items = res.get("data", {}).get("Page", {}).get("media", [])
+            if items:
+                return [
+                    {
+                        "id": m["id"],
+                        "source": "anilist",
+                        "title": m["title"].get("english") or m["title"].get("romaji"),
+                        "synopsis": (m.get("description") or "").replace("<br>", " ").replace("<i>", "").replace("</i>", "")[:220],
+                        "cover": m["coverImage"].get("extraLarge") or m["coverImage"].get("large"),
+                        "score": round((m.get("averageScore") or 80) / 10, 1),
+                        "episodes": "Movie",
+                        "year": m.get("seasonYear"),
+                        "genres": m.get("genres", [])[:3],
+                        "studio": (m.get("studios", {}).get("nodes") or [{}])[0].get("name", "Studio"),
+                        "trailer": f"https://www.youtube.com/watch?v={m['trailer']['id']}" if m.get("trailer") and m["trailer"].get("site") == "youtube" else None,
+                    }
+                    for m in items
+                ]
+        except Exception:
+            pass
+        return []
+
+    return _cached(f"movies:{limit}", 1800, _load)
+
+
 def get_bootstrap_data() -> dict[str, Any]:
-    """Parallel fetch for initial homepage load (1 fast request instead of 5)."""
+    """Parallel fetch for initial homepage load (1 fast request)."""
     from concurrent.futures import ThreadPoolExecutor
 
     def _load():
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=6) as pool:
             f_tr = pool.submit(get_trending_anime, 10)
-            f_up = pool.submit(get_seasonal_upcoming, "upcoming", 8)
+            f_air = pool.submit(get_seasonal_upcoming, "now", 10)
+            f_up = pool.submit(get_seasonal_upcoming, "upcoming", 10)
+            f_mv = pool.submit(get_anime_movies, 10)
             f_gh = pool.submit(get_ghibli_films)
             f_qt = pool.submit(get_quote)
             return {
                 "trending": f_tr.result(),
+                "airing": f_air.result(),
                 "upcoming": f_up.result(),
+                "movies": f_mv.result(),
                 "ghibli": f_gh.result(),
                 "quote": f_qt.result(),
             }
 
-    return _cached("bootstrap", 300, _load)
+    return _cached("bootstrap_v2", 300, _load)
 
 
 def get_manga_chapters(manga_id: str) -> list[dict[str, Any]]:
