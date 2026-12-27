@@ -122,6 +122,46 @@ def get_trending_anime(limit: int = 12) -> list[dict[str, Any]]:
 
 def get_seasonal_upcoming(mode: str = "upcoming", limit: int = 12) -> list[dict[str, Any]]:
     def _load():
+        status_val = "NOT_YET_RELEASED" if mode == "upcoming" else "RELEASING"
+        q = """
+        query ($perPage: Int, $status: MediaStatus) {
+          Page(page: 1, perPage: $perPage) {
+            media(type: ANIME, status: $status, sort: POPULARITY_DESC, isAdult: false) {
+              id
+              title { romaji english }
+              description(asHtml: false)
+              coverImage { extraLarge large }
+              averageScore
+              episodes
+              status
+              genres
+              studios(isMain: true) { nodes { name } }
+            }
+          }
+        }
+        """
+        try:
+            res = _anilist_query(q, {"perPage": limit, "status": status_val})
+            items = res.get("data", {}).get("Page", {}).get("media", [])
+            if items:
+                return [
+                    {
+                        "id": m["id"],
+                        "source": "anilist",
+                        "title": m["title"].get("english") or m["title"].get("romaji"),
+                        "synopsis": (m.get("description") or "Upcoming seasonal release.").replace("<br>", " ").replace("<i>", "").replace("</i>", "")[:220],
+                        "cover": m["coverImage"].get("extraLarge") or m["coverImage"].get("large"),
+                        "score": round((m.get("averageScore") or 0) / 10, 1) if m.get("averageScore") else "TBA",
+                        "episodes": m.get("episodes") or "TBA",
+                        "status": m.get("status"),
+                        "genres": m.get("genres", [])[:3],
+                        "studio": (m.get("studios", {}).get("nodes") or [{}])[0].get("name", "Studio"),
+                    }
+                    for m in items
+                ]
+        except Exception:
+            pass
+
         jikan = os.environ.get("JIKAN_API_URL", "").strip()
         if not jikan:
             return []
