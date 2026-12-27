@@ -8,4 +8,7 @@ if str(BASE_DIR) not in sys.path:
 
 from backend.server import AnimeverseHandler  # noqa: E402
 
-handler = AnimeverseHandler
+
+class handler(AnimeverseHandler):
+    """Vercel requires a top-level class named `handler`."""
+    pass
