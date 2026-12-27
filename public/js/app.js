@@ -49,6 +49,7 @@ const ROUTE_TO_TAB = {
   '/music': 'music',
   '/scene-search': 'scene',
   '/blogs': 'blogs',
+  '/watchlist': 'watchlist',
   '/privacy-policy': 'privacy',
   '/terms': 'terms',
   '/sitemap': 'sitemap',
@@ -64,6 +65,7 @@ const TAB_TO_ROUTE = {
   music: '/music',
   scene: '/scene-search',
   blogs: '/blogs',
+  watchlist: '/watchlist',
   privacy: '/privacy-policy',
   terms: '/terms',
   sitemap: '/sitemap',
@@ -107,6 +109,21 @@ function App() {
   const [activeMedia, setActiveMedia] = useState(null);
   const [activeWall, setActiveWall] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [watchlist, setWatchlist] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('av_watchlist') || '[]'); } catch { return []; }
+  });
+
+  const toggleWatchlist = (e, item) => {
+    if (e) e.stopPropagation();
+    setWatchlist((prev) => {
+      const exists = prev.some((w) => String(w.id) === String(item.id) && w.title === item.title);
+      const next = exists ? prev.filter((w) => !(String(w.id) === String(item.id) && w.title === item.title)) : [item, ...prev].slice(0, 40);
+      try { localStorage.setItem('av_watchlist', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const isSaved = (item) => watchlist.some((w) => String(w.id) === String(item.id) && w.title === item.title);
 
   const [fbRating, setFbRating] = useState('5');
   const [fbCat, setFbCat] = useState('UI / Design');
@@ -158,6 +175,12 @@ function App() {
     const id = setInterval(() => setSlide((s) => (s + 1) % Math.min(trending.length, 5)), 6500);
     return () => clearInterval(id);
   }, [trending]);
+
+  useEffect(() => {
+    if (window.gsap && tab === 'discover') {
+      window.gsap.fromTo('.hero-title', { y: 12, opacity: 0.4 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' });
+    }
+  }, [slide, tab]);
 
   useEffect(() => {
     if (tab === 'schedule') api(`/api/anime/schedule?day=${day}`).then((d) => setSchedule(d.items || []));
@@ -235,11 +258,7 @@ function App() {
     <div className="orbital-bg">
       <div className="orbital-ring r1"></div>
       <div className="orbital-ring r2"></div>
-      <div className="orbital-ring r3"></div>
     </div>
-    <div className="sparkle s1">✦</div>
-    <div className="sparkle s2">✦</div>
-    <div className="sparkle s3">✦</div>
 
     <div className="app-shell">
       <header className="navbar">
@@ -254,13 +273,14 @@ function App() {
               ['discover', 'Discover'],
               ['schedule', 'Schedule'],
               ['gallery', 'Wallpapers'],
-              ['blogs', `News & Blogs (${blogs.length})`],
+              ['music', 'Music'],
+              ['blogs', `Journal (${blogs.length})`],
             ].map(([id, label]) => html`
               <a key=${id} href=${TAB_TO_ROUTE[id]} className=${`nav-btn ${tab === id ? 'active' : ''}`} onClick=${(e) => { e.preventDefault(); navigate(id); }}>${label}</a>
             `)}
           </nav>
 
-          <div style=${{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="nav-right">
             <form className="nav-search" onSubmit=${runSearch}>
               <i className="fa-solid fa-magnifying-glass"></i>
               <input
@@ -279,154 +299,102 @@ function App() {
         </div>
       </header>
 
-      <div className="ticker-wrap">
-        <div className="ticker-track">
-          <span><strong>ANIMEVERSE.KNIGHTLTD.CYOU</strong> · MONOCHROME MOTION EDITION</span>
-          <span>ALL-IN-ONE: <strong>ANILIST · JIKAN · MANGADEX · KITSU · SHIKIMORI · TRACE.MOE · ANIMETHEMES</strong></span>
-          <span>GITHUB AI AGENT: <strong>5 DAILY HUMAN-WRITTEN ANIME BLOGS</strong></span>
-          <span>PART OF <strong>KNIGHT LTD</strong> ECOSYSTEM</span>
-          <span><strong>ANIMEVERSE.KNIGHTLTD.CYOU</strong> · MONOCHROME MOTION EDITION</span>
-          <span>ALL-IN-ONE: <strong>ANILIST · JIKAN · MANGADEX · KITSU · SHIKIMORI · TRACE.MOE · ANIMETHEMES</strong></span>
+      <div className="issue-bar">
+        <div className="container issue-bar-inner">
+          <span>ANIMEVERSE ARCHIVE — KNIGHTLTD.CYOU</span>
+          <span>ANIME · MANGA · SOUND · SCENE AI · JOURNAL</span>
+          <button className="section-link" onClick=${() => navigate('watchlist')}>Saved Watchlist (${watchlist.length})</button>
         </div>
       </div>
 
       <main className="container">
         ${tab === 'discover' && html`
-          <section className="hero-grid">
-            <div className="hero-stage">
-              ${!currentHero && html`
-                <div className="skeleton" style=${{ position: 'absolute', inset: 0 }}></div>
-              `}
+          <section className="hero-editorial">
+            <div className="hero-feature">
+              ${!currentHero && html`<div className="skeleton" style=${{ height: '420px' }}></div>`}
               ${currentHero && html`
-                <img className="hero-bg" src=${currentHero.banner || currentHero.cover} alt=${currentHero.title} />
-                <div className="hero-vignette"></div>
-                <div className="hero-float-badge">
-                  <i className="fa-solid fa-star"></i>
-                  <div>
-                    <strong>${currentHero.score || '8.8'}</strong>
-                    <span>${currentHero.format || 'TV'} · ${currentHero.episodes || '?'} EP</span>
+                <div>
+                  <div className="hero-bg-wrap">
+                    <img className="hero-bg" src=${currentHero.banner || currentHero.cover} alt=${currentHero.title} />
                   </div>
-                </div>
-                <div className="hero-content">
-                  <div className="hero-badge">#0${slide + 1} TRENDING · ${currentHero.studio || 'ANIMEVERSE'}</div>
                   <h1 className="hero-title">${currentHero.title}</h1>
-                  <div className="hero-meta-row">
-                    ${(currentHero.genres || []).slice(0, 3).map((g) => html`
-                      <span key=${g} className="hero-meta-pill">${g}</span>
-                    `)}
-                  </div>
                   <p className="hero-desc">${currentHero.synopsis}</p>
                   <div className="hero-actions">
                     <button className="btn-pill primary" onClick=${() => openMediaDetail(currentHero)}>
                       <i className="fa-solid fa-play"></i> Explore Details
                     </button>
+                    <button className="btn-pill ghost" onClick=${(e) => toggleWatchlist(e, currentHero)}>
+                      <i className=${`fa-solid ${isSaved(currentHero) ? 'fa-check' : 'fa-plus'}`}></i> ${isSaved(currentHero) ? 'Saved' : 'Watchlist'}
+                    </button>
                     ${currentHero.trailer && html`
                       <a className="btn-pill ghost" href=${currentHero.trailer} target="_blank" rel="noopener">
-                        <i className="fa-brands fa-youtube"></i> Watch Trailer
+                        <i className="fa-brands fa-youtube"></i> Trailer
                       </a>
                     `}
                   </div>
                 </div>
-                <div className="hero-bottom-bar">
-                  <div className="hero-controls">
-                    <button className="circle-btn" onClick=${() => setSlide((s) => (s - 1 + heroPool.length) % heroPool.length)}>
-                      <i className="fa-solid fa-arrow-left"></i>
-                    </button>
-                    <button className="circle-btn" onClick=${() => setSlide((s) => (s + 1) % heroPool.length)}>
-                      <i className="fa-solid fa-arrow-right"></i>
-                    </button>
-                    <div className="progress-line">
-                      <div className="progress-fill" style=${{ width: `${((slide + 1) / (heroPool.length || 1)) * 100}%` }}></div>
-                    </div>
-                    <div className="slide-num">0${slide + 1}</div>
+                <div className="hero-controls">
+                  <button className="circle-btn" onClick=${() => setSlide((s) => (s - 1 + heroPool.length) % heroPool.length)} aria-label="Previous">
+                    <i className="fa-solid fa-arrow-left"></i>
+                  </button>
+                  <button className="circle-btn" onClick=${() => setSlide((s) => (s + 1) % heroPool.length)} aria-label="Next">
+                    <i className="fa-solid fa-arrow-right"></i>
+                  </button>
+                  <div className="progress-line">
+                    <div className="progress-fill" style=${{ width: `${((slide + 1) / (heroPool.length || 1)) * 100}%` }}></div>
                   </div>
-                  <div className="hero-thumbs">
-                    ${heroPool.map((h, i) => html`
-                      <button key=${h.id} className=${`hero-thumb-btn ${i === slide ? 'active' : ''}`} onClick=${() => setSlide(i)} title=${h.title}>
-                        <img src=${h.cover} alt=${h.title} />
-                      </button>
-                    `)}
-                  </div>
+                  <span style=${{ fontSize: '0.82rem', fontWeight: 700 }}>0${slide + 1} / 0${heroPool.length}</span>
                 </div>
               `}
             </div>
 
-            <aside className="sidebar-rank">
-              <div className="sidebar-head">
-                <span>MOST WATCHED</span>
-                <i className="fa-solid fa-fire"></i>
+            <aside className="chart-col">
+              <div className="chart-head">
+                <h2>Most Watched</h2>
+                <span style=${{ fontSize: '0.74rem', color: 'var(--muted)' }}>LIVE INDEX</span>
               </div>
               ${trending.slice(0, 5).map((item, idx) => html`
-                <div key=${item.id} className="rank-item" onClick=${() => openMediaDetail(item)}>
-                  <div className="rank-num">0${idx + 1}</div>
-                  <img className="rank-thumb" src=${item.cover} alt=${item.title} />
-                  <div className="rank-meta">
+                <div key=${item.id} className="chart-row" onClick=${() => openMediaDetail(item)}>
+                  <div className="chart-num">0${idx + 1}</div>
+                  <img className="chart-thumb" src=${item.cover} alt=${item.title} />
+                  <div className="chart-info">
                     <h4>${item.title}</h4>
-                    <span>${item.format || 'TV'} · ★ ${item.score}</span>
+                    <span>${item.studio || item.format || 'TV'}</span>
                   </div>
+                  <span style=${{ fontSize: '0.78rem', fontWeight: 700 }}>★ ${item.score}</span>
                 </div>
               `)}
             </aside>
           </section>
 
           ${quote && html`
-            <div className="quote-box">
+            <div className="quote-strip">
               <div>
                 <div className="quote-text">“${quote.quote}”</div>
-                <div className="quote-author">— ${quote.character} (${quote.anime})</div>
+                <div className="quote-author">${quote.character} — ${quote.anime}</div>
               </div>
               <button className="btn-pill ghost" onClick=${() => api('/api/quote').then(setQuote)}>
-                <i className="fa-solid fa-rotate"></i> Next Quote
+                <i className="fa-solid fa-rotate"></i> Another Line
               </button>
             </div>
           `}
 
-          <div className="bento-strip">
-            <div className="bento-card" onClick=${() => { setSearchKind('manga'); navigate('search'); }}>
-              <i className="fa-solid fa-book-open"></i>
-              <strong>Manga Hub</strong>
-              <span>MangaDex & Jikan</span>
-            </div>
-            <div className="bento-card" onClick=${() => { setSearchKind('character'); navigate('search'); }}>
-              <i className="fa-solid fa-masks-theater"></i>
-              <strong>Characters</strong>
-              <span>Profiles & Quotes</span>
-            </div>
-            <div className="bento-card" onClick=${() => navigate('gallery')}>
-              <i className="fa-solid fa-image"></i>
-              <strong>Wallpapers</strong>
-              <span>8 SFW Art APIs</span>
-            </div>
-            <div className="bento-card" onClick=${() => navigate('music')}>
-              <i className="fa-solid fa-music"></i>
-              <strong>AnimeThemes</strong>
-              <span>OP / ED Videos</span>
-            </div>
-            <div className="bento-card" onClick=${() => navigate('scene')}>
-              <i className="fa-solid fa-wand-magic-sparkles"></i>
-              <strong>Scene AI</strong>
-              <span>trace.moe Finder</span>
-            </div>
-            <div className="bento-card" onClick=${() => navigate('blogs')}>
-              <i className="fa-solid fa-newspaper"></i>
-              <strong>Anime News</strong>
-              <span>${blogs.length}+ Daily Blogs</span>
-            </div>
-          </div>
-
           <section className="section">
             <div className="section-head">
-              <h2 className="section-title">Upcoming & Seasonal</h2>
-              <button className="chip" onClick=${() => setTab('schedule')}>Weekly Schedule →</button>
+              <h2 className="section-title">Upcoming Seasonal</h2>
+              <button className="section-link" onClick=${() => navigate('schedule')}>Weekly Schedule →</button>
             </div>
-            <div className="grid-cards">
+            <div className="shelf-scroll">
               ${upcoming.map((a) => html`
-                <article key=${a.id} className="media-card" onClick=${() => openMediaDetail(a)}>
-                  <img src=${a.cover} alt=${a.title} loading="lazy" />
-                  <div className="media-body">
-                    <h3>${a.title}</h3>
-                    <div className="media-sub"><span>${a.studio || 'TBA'}</span><span>EP ${a.episodes || '?'}</span></div>
+                <article key=${a.id} className="poster-card" onClick=${() => openMediaDetail(a)}>
+                  <div className="poster-frame">
+                    <img src=${a.cover} alt=${a.title} loading="lazy" />
+                    <button className=${`poster-save ${isSaved(a) ? 'saved' : ''}`} onClick=${(e) => toggleWatchlist(e, a)} aria-label="Save">
+                      <i className=${`fa-solid ${isSaved(a) ? 'fa-check' : 'fa-plus'}`}></i>
+                    </button>
                   </div>
+                  <h3 className="poster-title">${a.title}</h3>
+                  <div className="poster-sub"><span>${a.studio || 'TBA'}</span><span>${a.episodes || '?'} EP</span></div>
                 </article>
               `)}
             </div>
@@ -434,33 +402,44 @@ function App() {
 
           <section className="section">
             <div className="section-head">
-              <h2 className="section-title">Latest Anime News & Guides</h2>
-              <button className="chip active" onClick=${() => setTab('blogs')}>Read All ${blogs.length} Blogs</button>
+              <h2 className="section-title">Editorial & News</h2>
+              <button className="section-link" onClick=${() => navigate('blogs')}>All ${blogs.length} Articles →</button>
             </div>
-            <div className="blog-grid">
-              ${blogs.slice(0, 6).map((b) => html`
-                <article key=${b.slug} className="blog-card" onClick=${() => openBlog(b.slug)}>
-                  <img src=${b.cover_image} alt=${b.title} loading="lazy" />
-                  <div className="blog-card-body">
-                    <h3>${b.title}</h3>
-                    <p>${b.excerpt}</p>
-                    <div className="blog-meta"><span>${b.category}</span><span>${b.read_time} min read</span></div>
+            ${blogs.length > 0 && html`
+              <div className="editorial-split">
+                <article className="lead-story" onClick=${() => openBlog(blogs[0].slug)}>
+                  <img src=${blogs[0].cover_image} alt=${blogs[0].title} loading="lazy" />
+                  <div className="lead-story-body">
+                    <span style=${{ fontSize: '0.74rem', color: 'var(--muted)', textTransform: 'uppercase' }}>${blogs[0].category}</span>
+                    <h3>${blogs[0].title}</h3>
+                    <p>${blogs[0].excerpt}</p>
                   </div>
                 </article>
-              `)}
-            </div>
+                <div className="story-list">
+                  ${blogs.slice(1, 6).map((b) => html`
+                    <article key=${b.slug} className="story-row" onClick=${() => openBlog(b.slug)}>
+                      <h4>${b.title}</h4>
+                      <div className="story-meta"><span>${b.category}</span><span>${b.read_time} min read</span></div>
+                    </article>
+                  `)}
+                </div>
+              </div>
+            `}
           </section>
 
           <section className="section">
             <div className="section-head"><h2 className="section-title">Studio Ghibli Archive</h2></div>
-            <div className="grid-cards">
-              ${ghibli.slice(0, 4).map((g) => html`
-                <article key=${g.id} className="media-card" onClick=${() => setActiveMedia(g)}>
-                  <img src=${g.cover} alt=${g.title} loading="lazy" />
-                  <div className="media-body">
-                    <h3>${g.title}</h3>
-                    <div className="media-sub"><span>${g.director}</span><span>${g.release_date}</span></div>
+            <div className="shelf-scroll">
+              ${ghibli.slice(0, 6).map((g) => html`
+                <article key=${g.id} className="poster-card" onClick=${() => openMediaDetail(g)}>
+                  <div className="poster-frame">
+                    <img src=${g.cover} alt=${g.title} loading="lazy" />
+                    <button className=${`poster-save ${isSaved(g) ? 'saved' : ''}`} onClick=${(e) => toggleWatchlist(e, g)} aria-label="Save">
+                      <i className=${`fa-solid ${isSaved(g) ? 'fa-check' : 'fa-plus'}`}></i>
+                    </button>
                   </div>
+                  <h3 className="poster-title">${g.title}</h3>
+                  <div className="poster-sub"><span>${g.director}</span><span>${g.release_date}</span></div>
                 </article>
               `)}
             </div>
@@ -643,6 +622,35 @@ function App() {
             </div>
           </section>
         `}
+        ${tab === 'watchlist' && html`
+          <section className="section">
+            <div className="section-head">
+              <h2 className="section-title">Saved Watchlist (${watchlist.length})</h2>
+              <button className="section-link" onClick=${() => navigate('discover')}>← Back to Discover</button>
+            </div>
+            ${watchlist.length === 0 ? html`
+              <div className="page-card">
+                <p>No anime saved yet. Tap the <strong>+</strong> button on any poster to save it to your local watchlist.</p>
+              </div>
+            ` : html`
+              <div className="shelf-scroll">
+                ${watchlist.map((a) => html`
+                  <article key=${`${a.id}-${a.title}`} className="poster-card" onClick=${() => openMediaDetail(a)}>
+                    <div className="poster-frame">
+                      <img src=${a.cover} alt=${a.title} loading="lazy" />
+                      <button className="poster-save saved" onClick=${(e) => toggleWatchlist(e, a)} aria-label="Remove">
+                        <i className="fa-solid fa-check"></i>
+                      </button>
+                    </div>
+                    <h3 className="poster-title">${a.title}</h3>
+                    <div className="poster-sub"><span>${a.studio || 'Saved'}</span><span>★ ${a.score || '—'}</span></div>
+                  </article>
+                `)}
+              </div>
+            `}
+          </section>
+        `}
+
         ${tab === 'privacy' && html`
           <section className="page-card">
             <div className="hero-badge">LEGAL · ANIMEVERSE</div>
@@ -927,6 +935,23 @@ function App() {
           </div>
         </div>
       </footer>
+      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button className=${`mb-btn ${tab === 'discover' ? 'active' : ''}`} onClick=${() => navigate('discover')}>
+          <i className="fa-solid fa-compass"></i><span>Discover</span>
+        </button>
+        <button className=${`mb-btn ${tab === 'search' ? 'active' : ''}`} onClick=${() => navigate('search')}>
+          <i className="fa-solid fa-magnifying-glass"></i><span>Search</span>
+        </button>
+        <button className=${`mb-btn ${tab === 'gallery' ? 'active' : ''}`} onClick=${() => navigate('gallery')}>
+          <i className="fa-solid fa-image"></i><span>Walls</span>
+        </button>
+        <button className=${`mb-btn ${tab === 'blogs' ? 'active' : ''}`} onClick=${() => navigate('blogs')}>
+          <i className="fa-solid fa-newspaper"></i><span>Journal</span>
+        </button>
+        <button className=${`mb-btn ${menuOpen ? 'active' : ''}`} onClick=${() => setMenuOpen(true)}>
+          <i className="fa-solid fa-bars"></i><span>Menu</span>
+        </button>
+      </nav>
     </div>
   `;
 }
