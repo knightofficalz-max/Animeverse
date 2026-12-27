@@ -952,7 +952,6 @@ function App() {
                 <a href="/terms" onClick=${(e) => { e.preventDefault(); navigate('terms'); }}>Terms & Conditions</a>
                 <a href="/feedback" onClick=${(e) => { e.preventDefault(); navigate('feedback'); }}>Send Feedback</a>
                 <a href="/contact" onClick=${(e) => { e.preventDefault(); navigate('contact'); }}>Contact Us</a>
-                <a href="/admin">Admin Console</a>
               </div>
               <div className="sitemap-col">
                 <h3>Latest Blog Posts</h3>
@@ -1128,7 +1127,6 @@ function App() {
                 <button className="drawer-item" onClick=${() => { navigate('sitemap'); setMenuOpen(false); }}>Sitemap</button>
                 <button className="drawer-item" onClick=${() => { navigate('feedback'); setMenuOpen(false); }}>Feedback</button>
                 <button className="drawer-item" onClick=${() => { navigate('contact'); setMenuOpen(false); }}>Contact Us</button>
-                <a className="drawer-item" href="/admin">Admin Console ↗</a>
               </div>
             </div>
           </aside>
