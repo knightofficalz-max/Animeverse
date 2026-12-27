@@ -92,6 +92,15 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
                 cache="public, s-maxage=600, stale-while-revalidate=1200",
             )
 
+        if path == "/api/anime/random":
+            return self._send_json(anime_services.get_random_anime())
+
+        if path == "/api/manga/chapters":
+            return self._send_json({"items": anime_services.get_manga_chapters(q("id", ""))}, cache="public, s-maxage=600")
+
+        if path == "/api/manga/pages":
+            return self._send_json({"pages": anime_services.get_manga_pages(q("chapter_id", ""))}, cache="public, s-maxage=300")
+
         if path == "/api/anime/trending":
             return self._send_json({"items": anime_services.get_trending_anime(int(q("limit", "12")))}, cache="public, s-maxage=300, stale-while-revalidate=600")
 

@@ -108,6 +108,10 @@ function App() {
 
   const [activeMedia, setActiveMedia] = useState(null);
   const [activeWall, setActiveWall] = useState(null);
+  const [activeTrailer, setActiveTrailer] = useState(null);
+  const [mangaChapters, setMangaChapters] = useState([]);
+  const [mangaPages, setMangaPages] = useState([]);
+  const [blogSearch, setBlogSearch] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [watchlist, setWatchlist] = useState(() => {
     try { return JSON.parse(localStorage.getItem('av_watchlist') || '[]'); } catch { return []; }
@@ -164,10 +168,27 @@ function App() {
 
   const openMediaDetail = async (item) => {
     setActiveMedia(item);
-    if (item && item.id && (item.source === 'anilist' || item.source === 'jikan')) {
+    setMangaChapters([]);
+    setMangaPages([]);
+    if (item && item.source === 'mangadex' && item.id) {
+      const ch = await api(`/api/manga/chapters?id=${encodeURIComponent(item.id)}`);
+      setMangaChapters(ch.items || []);
+    } else if (item && item.id && (item.source === 'anilist' || item.source === 'jikan')) {
       const full = await api(`/api/anime/detail?id=${encodeURIComponent(item.id)}&source=${item.source}`);
       if (full && full.title) setActiveMedia(full);
     }
+  };
+
+  const openTrailer = (url) => {
+    if (!url) return;
+    const m = url.match(/(?:v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (m) setActiveTrailer(`https://www.youtube.com/embed/${m[1]}?autoplay=1`);
+    else window.open(url, '_blank');
+  };
+
+  const surpriseMe = async () => {
+    const r = await api('/api/anime/random');
+    if (r && r.title) openMediaDetail(r);
   };
 
   useEffect(() => {
@@ -252,7 +273,11 @@ function App() {
   const heroPool = trending.slice(0, 5);
   const currentHero = heroPool[slide % (heroPool.length || 1)];
   const blogCategories = ['All', 'Upcoming News', 'Anime News', 'Reviews', 'Manga', 'Craft & Sound', 'Guides', 'Studio Spotlight'];
-  const filteredBlogs = blogCat === 'All' ? blogs : blogs.filter((b) => b.category === blogCat);
+  const filteredBlogs = blogs.filter((b) => {
+    const catOk = blogCat === 'All' || b.category === blogCat;
+    const qOk = !blogSearch.trim() || b.title.toLowerCase().includes(blogSearch.toLowerCase()) || b.excerpt.toLowerCase().includes(blogSearch.toLowerCase());
+    return catOk && qOk;
+  });
 
   return html`
     <div className="orbital-bg">
@@ -303,7 +328,10 @@ function App() {
         <div className="container issue-bar-inner">
           <span>ANIMEVERSE ARCHIVE — KNIGHTLTD.CYOU</span>
           <span>ANIME · MANGA · SOUND · SCENE AI · JOURNAL</span>
-          <button className="section-link" onClick=${() => navigate('watchlist')}>Saved Watchlist (${watchlist.length})</button>
+          <div style=${{ display: 'flex', gap: '16px' }}>
+            <button className="section-link" onClick=${surpriseMe}><i className="fa-solid fa-shuffle"></i> Surprise Me</button>
+            <button className="section-link" onClick=${() => navigate('watchlist')}>Saved Watchlist (${watchlist.length})</button>
+          </div>
         </div>
       </div>
 
@@ -327,9 +355,9 @@ function App() {
                       <i className=${`fa-solid ${isSaved(currentHero) ? 'fa-check' : 'fa-plus'}`}></i> ${isSaved(currentHero) ? 'Saved' : 'Watchlist'}
                     </button>
                     ${currentHero.trailer && html`
-                      <a className="btn-pill ghost" href=${currentHero.trailer} target="_blank" rel="noopener">
+                      <button className="btn-pill ghost" onClick=${() => openTrailer(currentHero.trailer)}>
                         <i className="fa-brands fa-youtube"></i> Trailer
-                      </a>
+                      </button>
                     `}
                   </div>
                 </div>
@@ -565,11 +593,14 @@ function App() {
 
         ${tab === 'scene' && html`
           <section className="section">
-            <div className="section-head"><h2 className="section-title">trace.moe Scene Search</h2></div>
+            <div className="section-head">
+              <h2 className="section-title">trace.moe Scene Search</h2>
+              <button className="section-link" onClick=${() => setSceneUrl('https://images.plurk.com/32B15UXxymfSMwKGTObY5e.jpg')}>Try Sample Screenshot</button>
+            </div>
             <form onSubmit=${runSceneSearch} style=${{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
               <input
-                className="chip"
-                style=${{ flex: '1', minWidth: '260px', color: '#fff', textAlign: 'left', padding: '12px 18px' }}
+                className="form-input"
+                style=${{ flex: '1', minWidth: '240px' }}
                 placeholder="Paste any anime screenshot URL..."
                 value=${sceneUrl}
                 onInput=${(e) => setSceneUrl(e.target.value)}
@@ -579,7 +610,7 @@ function App() {
             <div className="blog-grid">
               ${sceneMatches.map((m, i) => html`
                 <div key=${i} className="blog-card">
-                  ${m.image && html`<img src=${m.image} alt=${m.title} />`}
+                  ${m.video ? html`<video controls preload="none" poster=${m.image} src=${m.video} style=${{ width: '100%' }}></video>` : (m.image && html`<img src=${m.image} alt=${m.title} />`)}
                   <div className="blog-card-body">
                     <h3>${m.title}</h3>
                     <p>Episode ${m.episode || '?'} · ${m.from_sec}s – ${m.to_sec}s (${m.similarity}% match)</p>
@@ -595,13 +626,16 @@ function App() {
             <div className="section-head">
               <div>
                 <h2 className="section-title">Animeverse Editorial & AI News</h2>
-                <p style=${{ color: 'var(--muted)', fontSize: '0.86rem', marginTop: '4px' }}>
-                  50+ human-toned guides & daily 5-post GitHub AI Agent updates. ${agentMsg}
+                <p style=${{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: '4px' }}>
+                  ${blogs.length} static SEO articles · ${agentMsg || 'Daily 5-post GitHub AI Agent ready'}
                 </p>
               </div>
-              <button className="btn-pill primary" disabled=${agentBusy} onClick=${triggerAgent}>
-                <i className="fa-solid fa-robot"></i> ${agentBusy ? 'Running Agent...' : 'Run GitHub AI Agent (+5 Blogs)'}
-              </button>
+              <div style=${{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <input className="chip" style=${{ minWidth: '200px', color: '#fff', textAlign: 'left' }} placeholder="Filter articles..." value=${blogSearch} onInput=${(e) => setBlogSearch(e.target.value)} />
+                <button className="btn-pill primary" disabled=${agentBusy} onClick=${triggerAgent}>
+                  <i className="fa-solid fa-robot"></i> ${agentBusy ? 'Running Agent...' : 'Run AI Agent (+5)'}
+                </button>
+              </div>
             </div>
             <div className="chip-row" style=${{ marginBottom: '22px' }}>
               ${blogCategories.map((c) => html`
@@ -862,6 +896,17 @@ function App() {
         </div>
       `}
 
+      ${activeTrailer && html`
+        <div className="modal-backdrop" onClick=${() => setActiveTrailer(null)}>
+          <div className="modal-card" style=${{ maxWidth: '900px', padding: '18px' }} onClick=${(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick=${() => setActiveTrailer(null)}>✕</button>
+            <div style=${{ position: 'relative', paddingTop: '56.25%', marginTop: '12px' }}>
+              <iframe src=${activeTrailer} title="Trailer" allow="autoplay; encrypted-media" allowFullScreen style=${{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }}></iframe>
+            </div>
+          </div>
+        </div>
+      `}
+
       ${activeMedia && html`
         <div className="modal-backdrop" onClick=${() => setActiveMedia(null)}>
           <div className="modal-card" onClick=${(e) => e.stopPropagation()}>
@@ -879,12 +924,30 @@ function App() {
                   Score: ★ ${activeMedia.score || 'TBA'} · Episodes: ${activeMedia.episodes || 'TBA'} · Status: ${activeMedia.status || activeMedia.format || 'Anime'}
                 </div>
                 ${activeMedia.trailer && html`
-                  <a className="btn-pill primary" href=${activeMedia.trailer} target="_blank" rel="noopener">
+                  <button className="btn-pill primary" onClick=${() => openTrailer(activeMedia.trailer)}>
                     <i className="fa-brands fa-youtube"></i> Watch Trailer
-                  </a>
+                  </button>
                 `}
               </div>
             </div>
+            ${mangaChapters.length > 0 && html`
+              <div style=${{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
+                <h4 style=${{ fontSize: '0.84rem', color: 'var(--muted)', marginBottom: '10px', textTransform: 'uppercase' }}>Read English Chapters (MangaDex)</h4>
+                <div className="chip-row" style=${{ maxHeight: '160px', overflowY: 'auto' }}>
+                  ${mangaChapters.map((ch) => html`
+                    <button key=${ch.id} className="chip" onClick=${async () => {
+                      const p = await api(`/api/manga/pages?chapter_id=${encodeURIComponent(ch.id)}`);
+                      setMangaPages(p.pages || []);
+                    }}>Ch. ${ch.chapter} (${ch.pages}p)</button>
+                  `)}
+                </div>
+              </div>
+            `}
+            ${mangaPages.length > 0 && html`
+              <div style=${{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                ${mangaPages.map((pg, i) => html`<img key=${i} src=${pg} alt=${`Page ${i + 1}`} style=${{ width: '100%' }} loading="lazy" />`)}
+              </div>
+            `}
             ${activeMedia.characters && activeMedia.characters.length > 0 && html`
               <div style=${{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
                 <h4 style=${{ fontSize: '0.84rem', color: 'var(--muted)', marginBottom: '10px', textTransform: 'uppercase' }}>Main Characters</h4>

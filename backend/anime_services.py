@@ -615,3 +615,69 @@ def get_bootstrap_data() -> dict[str, Any]:
             }
 
     return _cached("bootstrap", 300, _load)
+
+
+def get_manga_chapters(manga_id: str) -> list[dict[str, Any]]:
+    base = os.environ.get("MANGADEX_API_URL", "").strip()
+    if not base or not manga_id:
+        return []
+
+    def _load():
+        try:
+            url = f"{base}/manga/{urllib.parse.quote(manga_id)}/feed?translatedLanguage[]=en&order[chapter]=desc&limit=20&contentRating[]=safe&contentRating[]=suggestive"
+            data = _http_json(url, timeout=10).get("data", [])
+            return [
+                {
+                    "id": c["id"],
+                    "chapter": c.get("attributes", {}).get("chapter") or "?",
+                    "title": c.get("attributes", {}).get("title") or "Chapter",
+                    "pages": c.get("attributes", {}).get("pages", 0),
+                }
+                for c in data
+                if c.get("attributes", {}).get("pages", 0) > 0
+            ]
+        except Exception:
+            return []
+
+    return _cached(f"manga_ch:{manga_id}", 600, _load)
+
+
+def get_manga_pages(chapter_id: str) -> list[str]:
+    base = os.environ.get("MANGADEX_API_URL", "").strip()
+    if not base or not chapter_id:
+        return []
+    try:
+        res = _http_json(f"{base}/at-home/server/{urllib.parse.quote(chapter_id)}", timeout=10)
+        host = res.get("baseUrl", "")
+        ch = res.get("chapter", {})
+        h = ch.get("hash", "")
+        files = ch.get("dataSaver") or ch.get("data") or []
+        mode = "data-saver" if ch.get("dataSaver") else "data"
+        return [f"{host}/{mode}/{h}/{f}" for f in files[:30]] if host and h else []
+    except Exception:
+        return []
+
+
+def get_random_anime() -> dict[str, Any]:
+    jikan = os.environ.get("JIKAN_API_URL", "").strip()
+    if jikan:
+        try:
+            a = _http_json(f"{jikan}/random/anime?sfw=true", timeout=8).get("data", {})
+            if a:
+                return {
+                    "id": a.get("mal_id"),
+                    "source": "jikan",
+                    "title": a.get("title_english") or a.get("title"),
+                    "synopsis": (a.get("synopsis") or "No synopsis available.")[:300],
+                    "cover": a.get("images", {}).get("jpg", {}).get("large_image_url"),
+                    "score": a.get("score") or "TBA",
+                    "episodes": a.get("episodes") or "TBA",
+                    "genres": [g["name"] for g in a.get("genres", [])[:4]],
+                    "studio": (a.get("studios") or [{}])[0].get("name", "Studio"),
+                    "trailer": a.get("trailer", {}).get("url"),
+                }
+        except Exception:
+            pass
+    trending = get_trending_anime(10)
+    import random
+    return random.choice(trending) if trending else {}
