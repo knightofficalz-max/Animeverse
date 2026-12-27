@@ -727,4 +727,8 @@ function App() {
   `;
 }
 
-createRoot(document.getElementById('root')).render(html`<App />`);
+try {
+  createRoot(document.getElementById('root')).render(html`<${App} />`);
+} catch (err) {
+  document.getElementById('root').innerHTML = `<pre style="color:#fff;padding:24px;white-space:pre-wrap">${err && err.stack ? err.stack : err}</pre>`;
+}

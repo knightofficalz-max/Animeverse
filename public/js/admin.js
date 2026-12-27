@@ -223,4 +223,8 @@ function AdminApp() {
   `;
 }
 
-createRoot(document.getElementById('admin-root')).render(html`<AdminApp />`);
+try {
+  createRoot(document.getElementById('admin-root')).render(html`<${AdminApp} />`);
+} catch (err) {
+  document.getElementById('admin-root').innerHTML = `<pre style="color:#fff;padding:24px;white-space:pre-wrap">${err && err.stack ? err.stack : err}</pre>`;
+}
