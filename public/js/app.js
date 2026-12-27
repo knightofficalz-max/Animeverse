@@ -43,6 +43,7 @@ async function api(path, opts = {}) {
 const ROUTE_TO_TAB = {
   '/': 'discover',
   '/discover': 'discover',
+  '/watch': 'watch',
   '/schedule': 'schedule',
   '/search': 'search',
   '/gallery': 'gallery',
@@ -59,6 +60,7 @@ const ROUTE_TO_TAB = {
 
 const TAB_TO_ROUTE = {
   discover: '/',
+  watch: '/watch',
   schedule: '/schedule',
   search: '/search',
   gallery: '/gallery',
@@ -100,6 +102,8 @@ function App() {
 
   const [musicQ, setMusicQ] = useState('');
   const [themes, setThemes] = useState([]);
+  const [watchItems, setWatchItems] = useState([]);
+  const [activeStream, setActiveStream] = useState(null);
 
   const [sceneUrl, setSceneUrl] = useState('');
   const [sceneMatches, setSceneMatches] = useState([]);
@@ -241,6 +245,11 @@ function App() {
   }, [tab, trending.length]);
 
   useEffect(() => {
+    if (tab === 'watch') api('/api/watch').then((d) => {
+      const list = d.items || [];
+      setWatchItems(list);
+      if (!activeStream && list.length > 0) setActiveStream(list[0]);
+    });
     if (tab === 'schedule') api(`/api/anime/schedule?day=${day}`).then((d) => setSchedule(d.items || []));
     if (tab === 'gallery') api(`/api/gallery?source=${galSource}&tag=${encodeURIComponent(galTag)}`).then((d) => setGallery(d.items || []));
     if (tab === 'music') api(`/api/music?q=${encodeURIComponent(musicQ)}`).then((d) => setThemes(d.items || []));
@@ -338,6 +347,7 @@ function App() {
           <nav className="nav-links">
             ${[
               ['discover', 'Discover'],
+              ['watch', 'Watch'],
               ['schedule', 'Schedule'],
               ['gallery', 'Wallpapers'],
               ['music', 'Music'],
@@ -572,6 +582,88 @@ function App() {
                   </div>
                   <h3 className="poster-title">${g.title}</h3>
                   <div className="poster-sub"><span>${g.director}</span><span>${g.release_date}</span></div>
+                </article>
+              `)}
+            </div>
+          </section>
+        `}
+
+        ${tab === 'watch' && html`
+          <section className="section" style=${{ marginTop: '24px' }}>
+            <div className="section-head">
+              <div>
+                <h2 className="section-title">Official Anime Streaming & Episodes</h2>
+                <p style=${{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: '4px' }}>
+                  In-app Cinema Player (Official YouTube PVs/Releases) + Direct Crunchyroll, Netflix & Muse Asia Episode Links
+                </p>
+              </div>
+              <div className="chip-row">
+                <a className="chip" href="https://www.youtube.com/@MuseAsia" target="_blank" rel="noopener">Muse Asia (Free) ↗</a>
+                <a className="chip" href="https://www.youtube.com/@AniOneAsia" target="_blank" rel="noopener">Ani-One Asia (Free) ↗</a>
+              </div>
+            </div>
+
+            ${activeStream && html`
+              <div className="page-card" style=${{ marginTop: '0', marginBottom: '28px', padding: '24px' }}>
+                <div style=${{ display: 'grid', gridTemplateColumns: '1.3fr 0.7fr', gap: '24px' }}>
+                  <div>
+                    ${activeStream.youtube_id ? html`
+                      <div style=${{ position: 'relative', paddingTop: '56.25%', background: '#000', border: '1px solid var(--hairline)' }}>
+                        <iframe
+                          src=${`https://www.youtube.com/embed/${activeStream.youtube_id}`}
+                          title=${activeStream.title}
+                          allow="autoplay; encrypted-media"
+                          allowFullScreen
+                          style=${{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }}
+                        ></iframe>
+                      </div>
+                    ` : html`
+                      <img src=${activeStream.banner || activeStream.cover} alt=${activeStream.title} style=${{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', border: '1px solid var(--hairline)' }} />
+                    `}
+                    <h3 style=${{ fontSize: '1.4rem', fontWeight: 800, marginTop: '14px' }}>${activeStream.title}</h3>
+                    <div className="chip-row" style=${{ marginTop: '12px' }}>
+                      ${(activeStream.watch_links || []).map((l, i) => html`
+                        <a key=${i} className="btn-pill primary" href=${l.url} target="_blank" rel="noopener">
+                          <i className="fa-solid fa-play"></i> Watch on ${l.site} ↗
+                        </a>
+                      `)}
+                      <button className="btn-pill ghost" onClick=${() => openMediaDetail(activeStream)}>Full Details</button>
+                    </div>
+                  </div>
+                  <div>
+                    <h4 style=${{ fontSize: '0.84rem', color: 'var(--muted)', textTransform: 'uppercase', marginBottom: '12px' }}>
+                      Official Episodes (${(activeStream.episodes_list || []).length})
+                    </h4>
+                    <div style=${{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '380px', overflowY: 'auto' }}>
+                      {(activeStream.episodes_list || []).length === 0 && html`
+                        <p style=${{ color: 'var(--muted)', fontSize: '0.86rem' }}>Use the official platform buttons on the left to stream full episodes.</p>
+                      `}
+                      {(activeStream.episodes_list || []).map((ep, idx) => html`
+                        <a key=${idx} href=${ep.url} target="_blank" rel="noopener" className="search-hit" style=${{ gridTemplateColumns: '88px 1fr' }}>
+                          <img src=${ep.thumbnail} alt=${ep.title} style=${{ width: '88px', height: '52px', objectFit: 'cover' }} />
+                          <div>
+                            <h4 style=${{ fontSize: '0.82rem' }}>${ep.title}</h4>
+                            <span>${ep.site} ↗</span>
+                          </div>
+                        </a>
+                      `)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `}
+
+            <div className="grid-cards">
+              ${watchItems.map((w) => html`
+                <article key=${w.id} className="media-card" onClick=${() => { setActiveStream(w); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                  <div className="media-poster-wrap">
+                    <img src=${w.cover} alt=${w.title} loading="lazy" />
+                    <span className="media-pill-float">★ ${w.score}</span>
+                  </div>
+                  <div className="media-body">
+                    <h3>${w.title}</h3>
+                    <div className="media-sub"><span>${w.episodes} EP</span><span>Stream ↗</span></div>
+                  </div>
                 </article>
               `)}
             </div>
@@ -997,6 +1089,7 @@ function App() {
               <h4>Anime, Manga & Characters</h4>
               <div className="drawer-grid">
                 <button className="drawer-item" onClick=${() => { navigate('discover'); setMenuOpen(false); }}><i className="fa-solid fa-fire"></i> Trending Anime</button>
+                <button className="drawer-item" onClick=${() => { navigate('watch'); setMenuOpen(false); }}><i className="fa-solid fa-tv"></i> Watch / Stream</button>
                 <button className="drawer-item" onClick=${() => { navigate('schedule'); setMenuOpen(false); }}><i className="fa-solid fa-calendar"></i> Airing Schedule</button>
                 <button className="drawer-item" onClick=${() => { setSearchKind('manga'); navigate('search'); setMenuOpen(false); }}><i className="fa-solid fa-book-open"></i> Manga Search</button>
                 <button className="drawer-item" onClick=${() => { setSearchKind('character'); navigate('search'); setMenuOpen(false); }}><i className="fa-solid fa-user-astronaut"></i> Characters</button>
@@ -1087,13 +1180,36 @@ function App() {
                 <div style=${{ fontSize: '0.82rem', color: 'var(--muted)', marginBottom: '14px' }}>
                   Score: ★ ${activeMedia.score || 'TBA'} · Episodes: ${activeMedia.episodes || 'TBA'} · Status: ${activeMedia.status || activeMedia.format || 'Anime'}
                 </div>
-                ${activeMedia.trailer && html`
-                  <button className="btn-pill primary" onClick=${() => openTrailer(activeMedia.trailer)}>
-                    <i className="fa-brands fa-youtube"></i> Watch Trailer
-                  </button>
-                `}
+                <div style=${{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                  ${activeMedia.trailer && html`
+                    <button className="btn-pill primary" onClick=${() => openTrailer(activeMedia.trailer)}>
+                      <i className="fa-brands fa-youtube"></i> Watch Trailer
+                    </button>
+                  `}
+                  ${(activeMedia.watch_links || []).map((l, idx) => html`
+                    <a key=${idx} className="btn-pill ghost" href=${l.url} target="_blank" rel="noopener">
+                      <i className="fa-solid fa-tv"></i> ${l.site} ↗
+                    </a>
+                  `)}
+                </div>
               </div>
             </div>
+            ${activeMedia.episodes_list && activeMedia.episodes_list.length > 0 && html`
+              <div style=${{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
+                <h4 style=${{ fontSize: '0.84rem', color: 'var(--muted)', marginBottom: '10px', textTransform: 'uppercase' }}>Official Episodes</h4>
+                <div style=${{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px', maxHeight: '220px', overflowY: 'auto' }}>
+                  ${activeMedia.episodes_list.map((ep, idx) => html`
+                    <a key=${idx} href=${ep.url} target="_blank" rel="noopener" className="search-hit" style=${{ gridTemplateColumns: '76px 1fr' }}>
+                      <img src=${ep.thumbnail} alt=${ep.title} style=${{ width: '76px', height: '46px', objectFit: 'cover' }} />
+                      <div>
+                        <h4 style=${{ fontSize: '0.78rem' }}>${ep.title}</h4>
+                        <span>${ep.site} ↗</span>
+                      </div>
+                    </a>
+                  `)}
+                </div>
+              </div>
+            `}
             ${mangaChapters.length > 0 && html`
               <div style=${{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
                 <h4 style=${{ fontSize: '0.84rem', color: 'var(--muted)', marginBottom: '10px', textTransform: 'uppercase' }}>Read English Chapters (MangaDex)</h4>

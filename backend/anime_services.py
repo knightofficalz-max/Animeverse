@@ -575,6 +575,8 @@ def get_anime_detail(anime_id: str, source: str = "anilist") -> dict[str, Any]:
                 genres
                 trailer { id site }
                 studios(isMain: true) { nodes { name } }
+                streamingEpisodes { title thumbnail url site }
+                externalLinks { url site }
                 characters(perPage: 6, sort: ROLE) {
                   nodes { name { full } image { medium } }
                 }
@@ -602,6 +604,8 @@ def get_anime_detail(anime_id: str, source: str = "anilist") -> dict[str, Any]:
                         "genres": m.get("genres", []),
                         "studio": (m.get("studios", {}).get("nodes") or [{}])[0].get("name", "Studio"),
                         "trailer": f"https://www.youtube.com/watch?v={m['trailer']['id']}" if m.get("trailer") and m["trailer"].get("site") == "youtube" else None,
+                        "episodes_list": m.get("streamingEpisodes", [])[:24],
+                        "watch_links": [l for l in m.get("externalLinks", []) if l.get("site") in ("Crunchyroll", "Netflix", "YouTube", "Hulu", "Amazon", "Disney Plus", "Bilibili")][:6],
                         "characters": [{"name": c["name"]["full"], "image": c["image"]["medium"]} for c in m.get("characters", {}).get("nodes", [])],
                     }
             except Exception:
@@ -771,3 +775,53 @@ def get_random_anime() -> dict[str, Any]:
     trending = get_trending_anime(10)
     import random
     return random.choice(trending) if trending else {}
+
+
+def get_watch_hub() -> list[dict[str, Any]]:
+    """Return trending anime with official streaming episodes, YouTube PVs, and legal platform links."""
+    def _load():
+        q = """
+        query {
+          Page(page: 1, perPage: 12) {
+            media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+              id
+              title { romaji english }
+              coverImage { large }
+              bannerImage
+              averageScore
+              episodes
+              trailer { id site }
+              streamingEpisodes { title thumbnail url site }
+              externalLinks { url site }
+            }
+          }
+        }
+        """
+        try:
+            res = _anilist_query(q)
+            items = res.get("data", {}).get("Page", {}).get("media", [])
+            out = []
+            for m in items:
+                title = m["title"].get("english") or m["title"].get("romaji")
+                tr = m.get("trailer")
+                yt_id = tr["id"] if tr and tr.get("site") == "youtube" else None
+                eps = m.get("streamingEpisodes", [])[:12]
+                links = [l for l in m.get("externalLinks", []) if l.get("site") in ("Crunchyroll", "Netflix", "YouTube", "Hulu", "Amazon", "Disney Plus")]
+                if yt_id or eps or links:
+                    out.append({
+                        "id": m["id"],
+                        "source": "anilist",
+                        "title": title,
+                        "cover": m["coverImage"].get("large"),
+                        "banner": m.get("bannerImage") or m["coverImage"].get("large"),
+                        "score": round((m.get("averageScore") or 80) / 10, 1),
+                        "episodes": m.get("episodes") or "?",
+                        "youtube_id": yt_id,
+                        "episodes_list": eps,
+                        "watch_links": links[:4],
+                    })
+            return out
+        except Exception:
+            return []
+
+    return _cached("watch_hub", 600, _load)

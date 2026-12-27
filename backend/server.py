@@ -92,6 +92,9 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
                 cache="public, s-maxage=600, stale-while-revalidate=1200",
             )
 
+        if path == "/api/watch":
+            return self._send_json({"items": anime_services.get_watch_hub()}, cache="public, s-maxage=300, stale-while-revalidate=600")
+
         if path == "/api/anime/random":
             return self._send_json(anime_services.get_random_anime())
 
@@ -239,6 +242,7 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
         page = index_path.read_text(encoding="utf-8")
         app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
         seo_map = {
+            "/watch": ("Watch Official Anime & Episodes — Animeverse", "Stream official anime episodes, YouTube releases, and trailers on Animeverse."),
             "/schedule": ("Weekly Anime Airing Schedule — Animeverse", "Track daily simulcast airing times and episodes across the week."),
             "/search": ("Multi-API Anime, Manga & Character Search — Animeverse", "Search anime, manga, and characters across AniList, Jikan, MangaDex, Kitsu, and Shikimori."),
             "/gallery": ("SFW Anime Wallpapers & Art Hub — Animeverse", "Browse monochrome, cyberpunk, scenery, and character wallpapers from 8 SFW anime APIs."),
