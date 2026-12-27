@@ -610,7 +610,7 @@ function App() {
                     ${activeStream.youtube_id ? html`
                       <div style=${{ position: 'relative', paddingTop: '56.25%', background: '#000', border: '1px solid var(--hairline)' }}>
                         <iframe
-                          src=${`https://www.youtube.com/embed/${activeStream.youtube_id}`}
+                          src=${'https://www.youtube.com/embed/' + activeStream.youtube_id}
                           title=${activeStream.title}
                           allow="autoplay; encrypted-media"
                           allowFullScreen
@@ -635,10 +635,10 @@ function App() {
                       Official Episodes (${(activeStream.episodes_list || []).length})
                     </h4>
                     <div style=${{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '380px', overflowY: 'auto' }}>
-                      {(activeStream.episodes_list || []).length === 0 && html`
+                      ${(activeStream.episodes_list || []).length === 0 && html`
                         <p style=${{ color: 'var(--muted)', fontSize: '0.86rem' }}>Use the official platform buttons on the left to stream full episodes.</p>
                       `}
-                      {(activeStream.episodes_list || []).map((ep, idx) => html`
+                      ${(activeStream.episodes_list || []).map((ep, idx) => html`
                         <a key=${idx} href=${ep.url} target="_blank" rel="noopener" className="search-hit" style=${{ gridTemplateColumns: '88px 1fr' }}>
                           <img src=${ep.thumbnail} alt=${ep.title} style=${{ width: '88px', height: '52px', objectFit: 'cover' }} />
                           <div>
