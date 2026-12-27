@@ -106,6 +106,7 @@ function App() {
 
   const [activeMedia, setActiveMedia] = useState(null);
   const [activeWall, setActiveWall] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const [fbRating, setFbRating] = useState('5');
   const [fbCat, setFbCat] = useState('UI / Design');
@@ -248,24 +249,26 @@ function App() {
             ${[
               ['discover', 'Discover'],
               ['schedule', 'Schedule'],
-              ['search', 'Multi-Search'],
-              ['gallery', 'Gallery & Walls'],
-              ['music', 'AnimeThemes'],
-              ['scene', 'Scene AI'],
-              ['blogs', `Blogs (${blogs.length})`],
+              ['gallery', 'Wallpapers'],
+              ['blogs', `News & Blogs (${blogs.length})`],
             ].map(([id, label]) => html`
               <a key=${id} href=${TAB_TO_ROUTE[id]} className=${`nav-btn ${tab === id ? 'active' : ''}`} onClick=${(e) => { e.preventDefault(); navigate(id); }}>${label}</a>
             `)}
           </nav>
 
-          <form className="nav-search" onSubmit=${runSearch}>
-            <i className="fa-solid fa-magnifying-glass"></i>
-            <input
-              placeholder="Search anime, manga..."
-              value=${searchQ}
-              onInput=${(e) => setSearchQ(e.target.value)}
-            />
-          </form>
+          <div style=${{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <form className="nav-search" onSubmit=${runSearch}>
+              <i className="fa-solid fa-magnifying-glass"></i>
+              <input
+                placeholder="Search anime, manga..."
+                value=${searchQ}
+                onInput=${(e) => setSearchQ(e.target.value)}
+              />
+            </form>
+            <button className="menu-trigger" onClick=${() => setMenuOpen(true)}>
+              <i className="fa-solid fa-bars"></i> Menu
+            </button>
+          </div>
         </div>
       </header>
 
@@ -370,6 +373,39 @@ function App() {
               </button>
             </div>
           `}
+
+          <div className="bento-strip">
+            <div className="bento-card" onClick=${() => { setSearchKind('manga'); navigate('search'); }}>
+              <i className="fa-solid fa-book-open"></i>
+              <strong>Manga Hub</strong>
+              <span>MangaDex & Jikan</span>
+            </div>
+            <div className="bento-card" onClick=${() => { setSearchKind('character'); navigate('search'); }}>
+              <i className="fa-solid fa-masks-theater"></i>
+              <strong>Characters</strong>
+              <span>Profiles & Quotes</span>
+            </div>
+            <div className="bento-card" onClick=${() => navigate('gallery')}>
+              <i className="fa-solid fa-image"></i>
+              <strong>Wallpapers</strong>
+              <span>8 SFW Art APIs</span>
+            </div>
+            <div className="bento-card" onClick=${() => navigate('music')}>
+              <i className="fa-solid fa-music"></i>
+              <strong>AnimeThemes</strong>
+              <span>OP / ED Videos</span>
+            </div>
+            <div className="bento-card" onClick=${() => navigate('scene')}>
+              <i className="fa-solid fa-wand-magic-sparkles"></i>
+              <strong>Scene AI</strong>
+              <span>trace.moe Finder</span>
+            </div>
+            <div className="bento-card" onClick=${() => navigate('blogs')}>
+              <i className="fa-solid fa-newspaper"></i>
+              <strong>Anime News</strong>
+              <span>${blogs.length}+ Daily Blogs</span>
+            </div>
+          </div>
 
           <section className="section">
             <div className="section-head">
@@ -728,6 +764,63 @@ function App() {
             <h2 style=${{ fontSize: '1.8rem', fontWeight: 800, marginBottom: '16px', lineHeight: 1.15 }}>${activeBlog.title}</h2>
             <div style=${{ color: '#d4d4d4', lineHeight: 1.7, whiteSpace: 'pre-line', fontSize: '0.96rem' }}>${activeBlog.content}</div>
           </article>
+        </div>
+      `}
+
+      ${menuOpen && html`
+        <div className="drawer-backdrop" onClick=${() => setMenuOpen(false)}>
+          <aside className="drawer-panel" onClick=${(e) => e.stopPropagation()}>
+            <div className="drawer-head">
+              <div className="brand"><img src="/assets/logo.png" alt="Animeverse" /><span>ALL CATEGORIES</span></div>
+              <button className="circle-btn" onClick=${() => setMenuOpen(false)}>✕</button>
+            </div>
+
+            <div className="drawer-group">
+              <h4>Anime, Manga & Characters</h4>
+              <div className="drawer-grid">
+                <button className="drawer-item" onClick=${() => { navigate('discover'); setMenuOpen(false); }}><i className="fa-solid fa-fire"></i> Trending Anime</button>
+                <button className="drawer-item" onClick=${() => { navigate('schedule'); setMenuOpen(false); }}><i className="fa-solid fa-calendar"></i> Airing Schedule</button>
+                <button className="drawer-item" onClick=${() => { setSearchKind('manga'); navigate('search'); setMenuOpen(false); }}><i className="fa-solid fa-book-open"></i> Manga Search</button>
+                <button className="drawer-item" onClick=${() => { setSearchKind('character'); navigate('search'); setMenuOpen(false); }}><i className="fa-solid fa-user-astronaut"></i> Characters</button>
+                <button className="drawer-item" onClick=${() => { navigate('music'); setMenuOpen(false); }}><i className="fa-solid fa-music"></i> AnimeThemes</button>
+                <button className="drawer-item" onClick=${() => { navigate('scene'); setMenuOpen(false); }}><i className="fa-solid fa-camera"></i> Scene AI Search</button>
+              </div>
+            </div>
+
+            <div className="drawer-group">
+              <h4>Wallpaper & Art Categories</h4>
+              <div className="drawer-grid">
+                ${WALLPAPER_CATEGORIES.slice(0, 6).map((c) => html`
+                  <button key=${c.label} className="drawer-item" onClick=${() => { setGalCat(c.label); setGalSource(c.source); setGalTag(c.tag); navigate('gallery'); setMenuOpen(false); }}>
+                    <i className="fa-solid fa-image"></i> ${c.label}
+                  </button>
+                `)}
+              </div>
+            </div>
+
+            <div className="drawer-group">
+              <h4>Anime News & Blog Categories</h4>
+              <div className="drawer-grid">
+                ${['All', 'Upcoming News', 'Anime News', 'Reviews', 'Manga', 'Craft & Sound', 'Studio Spotlight', 'Guides'].map((cat) => html`
+                  <button key=${cat} className="drawer-item" onClick=${() => { setBlogCat(cat); navigate('blogs'); setMenuOpen(false); }}>
+                    <i className="fa-solid fa-newspaper"></i> ${cat}
+                  </button>
+                `)}
+              </div>
+            </div>
+
+            <div className="drawer-group">
+              <h4>Pages & Support</h4>
+              <div className="drawer-grid">
+                <button className="drawer-item" onClick=${() => { navigate('privacy'); setMenuOpen(false); }}>Privacy Policy</button>
+                <button className="drawer-item" onClick=${() => { navigate('terms'); setMenuOpen(false); }}>Terms & Conditions</button>
+                <button className="drawer-item" onClick=${() => { navigate('sitemap'); setMenuOpen(false); }}>Sitemap</button>
+                <button className="drawer-item" onClick=${() => { navigate('feedback'); setMenuOpen(false); }}>Feedback</button>
+                <button className="drawer-item" onClick=${() => { navigate('contact'); setMenuOpen(false); }}>Contact Us</button>
+                <a className="drawer-item" href="/admin">Admin Console ↗</a>
+              </div>
+            </div>
+          </aside>
         </div>
       `}
 

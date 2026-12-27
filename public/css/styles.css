@@ -172,6 +172,104 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .nav-btn:hover { color: var(--ink); border-color: var(--border); background: rgba(255,255,255,0.04); }
 .nav-btn.active { background: var(--ink); color: #000; font-weight: 700; box-shadow: 0 0 18px rgba(255,255,255,0.18); }
 
+.menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink);
+  color: #000;
+  border: 1px solid var(--ink);
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.menu-trigger:hover { transform: translateY(-1px); box-shadow: 0 0 22px rgba(255,255,255,0.28); }
+
+/* Slide-out Categories Menu Drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(12px);
+  display: flex;
+  justify-content: flex-end;
+  animation: fadeSlideUp 0.2s ease;
+}
+.drawer-panel {
+  width: 100%;
+  max-width: 440px;
+  height: 100%;
+  overflow-y: auto;
+  background: #080808;
+  border-left: 1px solid var(--border-strong);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.drawer-group h4 {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s ease;
+}
+.drawer-item:hover { background: var(--ink); color: #000; border-color: var(--ink); }
+
+/* Quick Bento Category Strip */
+.bento-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+.bento-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+.bento-card:hover { background: var(--ink); color: #000; border-color: var(--ink); transform: translateY(-3px); }
+.bento-card i { font-size: 1.15rem; }
+.bento-card strong { font-size: 0.9rem; }
+.bento-card span { font-size: 0.74rem; opacity: 0.7; }
+
 .nav-search {
   display: flex;
   align-items: center;
