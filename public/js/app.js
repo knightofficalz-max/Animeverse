@@ -29,8 +29,39 @@ async function api(path, opts = {}) {
   return res.json();
 }
 
+const ROUTE_TO_TAB = {
+  '/': 'discover',
+  '/discover': 'discover',
+  '/schedule': 'schedule',
+  '/search': 'search',
+  '/gallery': 'gallery',
+  '/music': 'music',
+  '/scene-search': 'scene',
+  '/blogs': 'blogs',
+  '/privacy-policy': 'privacy',
+  '/terms': 'terms',
+  '/sitemap': 'sitemap',
+  '/feedback': 'feedback',
+  '/contact': 'contact',
+};
+
+const TAB_TO_ROUTE = {
+  discover: '/',
+  schedule: '/schedule',
+  search: '/search',
+  gallery: '/gallery',
+  music: '/music',
+  scene: '/scene-search',
+  blogs: '/blogs',
+  privacy: '/privacy-policy',
+  terms: '/terms',
+  sitemap: '/sitemap',
+  feedback: '/feedback',
+  contact: '/contact',
+};
+
 function App() {
-  const [tab, setTab] = useState(() => (window.location.pathname.startsWith('/blog/') ? 'blogs' : 'discover'));
+  const [tab, setTab] = useState(() => ROUTE_TO_TAB[window.location.pathname] || 'discover');
   const [trending, setTrending] = useState([]);
   const [upcoming, setUpcoming] = useState([]);
   const [ghibli, setGhibli] = useState([]);
@@ -63,6 +94,32 @@ function App() {
 
   const [activeMedia, setActiveMedia] = useState(null);
 
+  const [fbRating, setFbRating] = useState('5');
+  const [fbCat, setFbCat] = useState('UI / Design');
+  const [fbMsg, setFbMsg] = useState('');
+  const [fbStatus, setFbStatus] = useState('');
+
+  const [ctName, setCtName] = useState('');
+  const [ctEmail, setCtEmail] = useState('');
+  const [ctSubj, setCtSubj] = useState('');
+  const [ctMsg, setCtMsg] = useState('');
+  const [ctStatus, setCtStatus] = useState('');
+
+  const navigate = (nextTab) => {
+    setTab(nextTab);
+    const targetUrl = TAB_TO_ROUTE[nextTab] || '/';
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState({}, '', targetUrl);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const onPop = () => setTab(ROUTE_TO_TAB[window.location.pathname] || 'discover');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   useEffect(() => {
     fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: window.location.pathname }) }).catch(() => {});
     api('/api/anime/trending?limit=10').then((d) => setTrending(d.items || []));
@@ -93,9 +150,31 @@ function App() {
   const runSearch = async (e) => {
     e.preventDefault();
     if (!searchQ.trim()) return;
-    setTab('search');
+    navigate('search');
     const d = await api(`/api/anime/search?q=${encodeURIComponent(searchQ)}&kind=${searchKind}`);
     setSearchResults(d.items || []);
+  };
+
+  const submitFeedback = async (e) => {
+    e.preventDefault();
+    const res = await api('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: fbRating, category: fbCat, message: fbMsg }),
+    });
+    setFbStatus(res.message || res.error || 'Submitted');
+    if (res.ok) setFbMsg('');
+  };
+
+  const submitContact = async (e) => {
+    e.preventDefault();
+    const res = await api('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: ctName, email: ctEmail, subject: ctSubj, message: ctMsg }),
+    });
+    setCtStatus(res.message || res.error || 'Sent');
+    if (res.ok) { setCtName(''); setCtEmail(''); setCtSubj(''); setCtMsg(''); }
   };
 
   const runSceneSearch = async (e) => {
@@ -144,7 +223,7 @@ function App() {
     <div className="app-shell">
       <header className="navbar">
         <div className="container nav-inner">
-          <a href="/" className="brand" onClick=${(e) => { e.preventDefault(); setTab('discover'); }}>
+          <a href="/" className="brand" onClick=${(e) => { e.preventDefault(); navigate('discover'); }}>
             <img src="/assets/logo.png" alt="Animeverse Logo" />
             <span>ANIMEVERSE</span>
           </a>
@@ -159,7 +238,7 @@ function App() {
               ['scene', 'Scene AI'],
               ['blogs', `Blogs (${blogs.length})`],
             ].map(([id, label]) => html`
-              <button key=${id} className=${`nav-btn ${tab === id ? 'active' : ''}`} onClick=${() => setTab(id)}>${label}</button>
+              <a key=${id} href=${TAB_TO_ROUTE[id]} className=${`nav-btn ${tab === id ? 'active' : ''}`} onClick=${(e) => { e.preventDefault(); navigate(id); }}>${label}</a>
             `)}
           </nav>
 
@@ -464,6 +543,121 @@ function App() {
             </div>
           </section>
         `}
+        ${tab === 'privacy' && html`
+          <section className="page-card">
+            <div className="hero-badge">LEGAL · ANIMEVERSE</div>
+            <h1>Privacy Policy</h1>
+            <p>Last updated: December 2026 · Applies to <strong>animeverse.knightltd.cyou</strong>.</p>
+            <h2>1. Information We Collect</h2>
+            <p>Animeverse does not require account registration. We record minimal, anonymized pageview counts (hashed request signature without storing raw IP addresses) to measure daily site traffic and improve content.</p>
+            <h2>2. Third-Party Anime APIs & External Links</h2>
+            <p>Live anime, manga, soundtrack, and wallpaper metadata is fetched on your behalf from public community APIs (such as AniList, Jikan, MangaDex, AnimeThemes, Wallhaven, and trace.moe) with SFW filters enabled. Clicking external links to Knight LTD services, Telegram, or YouTube is subject to their respective privacy policies.</p>
+            <h2>3. Feedback & Contact Submissions</h2>
+            <p>Messages submitted through our Feedback or Contact forms are used solely to respond to inquiries or improve Animeverse. We never sell or rent user data.</p>
+            <h2>4. Contact</h2>
+            <p>For privacy questions, reach us via our <a href="/contact" onClick=${(e) => { e.preventDefault(); navigate('contact'); }} style=${{ textDecoration: 'underline' }}>Contact Us</a> page or on Telegram at <a href="https://t.me/knight_ltd" target="_blank" rel="noopener" style=${{ textDecoration: 'underline' }}>t.me/knight_ltd</a>.</p>
+          </section>
+        `}
+
+        ${tab === 'terms' && html`
+          <section className="page-card">
+            <div className="hero-badge">LEGAL · KNIGHT LTD</div>
+            <h1>Terms & Conditions</h1>
+            <p>By accessing <strong>Animeverse (animeverse.knightltd.cyou)</strong>, you agree to the following terms:</p>
+            <h2>1. Informational & Editorial Use</h2>
+            <p>All anime schedules, scores, synopses, and editorial blog articles are provided for informational and entertainment purposes. We do not host or stream copyrighted full-length episodes.</p>
+            <h2>2. Attribution & Trademarks</h2>
+            <p>All anime titles, characters, and cover artwork belong to their respective studios, publishers, and creators. Metadata is sourced from public APIs including AniList, Jikan (MyAnimeList), Kitsu, MangaDex, and AnimeThemes.</p>
+            <h2>3. Acceptable Use</h2>
+            <ul>
+              <li>Do not abuse API endpoints with automated scraping or denial-of-service traffic.</li>
+              <li>Do not submit abusive, spam, or unlawful content through Feedback or Contact forms.</li>
+            </ul>
+            <h2>4. Changes</h2>
+            <p>Knight LTD may update these terms at any time. Continued use of Animeverse constitutes acceptance of the updated terms.</p>
+          </section>
+        `}
+
+        ${tab === 'sitemap' && html`
+          <section className="page-card">
+            <div className="hero-badge">NAVIGATION · XML & HTML</div>
+            <h1>Site Map</h1>
+            <p>Browse all sections, legal pages, Knight LTD ecosystem links, and static SEO blog posts (<a href="/sitemap.xml" target="_blank" rel="noopener" style=${{ textDecoration: 'underline' }}>View sitemap.xml ↗</a>).</p>
+            <div className="sitemap-grid">
+              <div className="sitemap-col">
+                <h3>Core Sections</h3>
+                <a href="/" onClick=${(e) => { e.preventDefault(); navigate('discover'); }}>Discover & Trending</a>
+                <a href="/schedule" onClick=${(e) => { e.preventDefault(); navigate('schedule'); }}>Weekly Airing Schedule</a>
+                <a href="/search" onClick=${(e) => { e.preventDefault(); navigate('search'); }}>Multi-API Search</a>
+                <a href="/gallery" onClick=${(e) => { e.preventDefault(); navigate('gallery'); }}>SFW Gallery & Wallpapers</a>
+                <a href="/music" onClick=${(e) => { e.preventDefault(); navigate('music'); }}>AnimeThemes Soundtracks</a>
+                <a href="/scene-search" onClick=${(e) => { e.preventDefault(); navigate('scene'); }}>trace.moe Scene Search</a>
+                <a href="/blogs" onClick=${(e) => { e.preventDefault(); navigate('blogs'); }}>All Blogs (${blogs.length})</a>
+              </div>
+              <div className="sitemap-col">
+                <h3>Support & Legal</h3>
+                <a href="/privacy-policy" onClick=${(e) => { e.preventDefault(); navigate('privacy'); }}>Privacy Policy</a>
+                <a href="/terms" onClick=${(e) => { e.preventDefault(); navigate('terms'); }}>Terms & Conditions</a>
+                <a href="/feedback" onClick=${(e) => { e.preventDefault(); navigate('feedback'); }}>Send Feedback</a>
+                <a href="/contact" onClick=${(e) => { e.preventDefault(); navigate('contact'); }}>Contact Us</a>
+                <a href="/admin">Admin Console</a>
+              </div>
+              <div className="sitemap-col">
+                <h3>Latest Blog Posts</h3>
+                ${blogs.slice(0, 12).map((b) => html`
+                  <a key=${b.slug} href=${`/blogs/post/${b.slug}.html`}>${b.title}</a>
+                `)}
+              </div>
+            </div>
+          </section>
+        `}
+
+        ${tab === 'feedback' && html`
+          <section className="page-card">
+            <div className="hero-badge">COMMUNITY</div>
+            <h1>Share Feedback</h1>
+            <p>Help us improve Animeverse. Tell us what features, anime APIs, or blog topics you want next.</p>
+            <form className="form-stack" onSubmit=${submitFeedback}>
+              <select className="form-select" value=${fbRating} onChange=${(e) => setFbRating(e.target.value)}>
+                <option value="5">★★★★★ — 5 / 5 Excellent</option>
+                <option value="4">★★★★☆ — 4 / 5 Good</option>
+                <option value="3">★★★☆☆ — 3 / 5 Average</option>
+                <option value="2">★★☆☆☆ — 2 / 5 Needs Work</option>
+                <option value="1">★☆☆☆☆ — 1 / 5 Poor</option>
+              </select>
+              <select className="form-select" value=${fbCat} onChange=${(e) => setFbCat(e.target.value)}>
+                <option value="UI / Design">UI / Design</option>
+                <option value="Anime APIs">Anime APIs & Search</option>
+                <option value="Blogs & News">Blogs & News</option>
+                <option value="Bug Report">Bug Report</option>
+              </select>
+              <textarea className="form-textarea" rows="5" required placeholder="Write your feedback here..." value=${fbMsg} onInput=${(e) => setFbMsg(e.target.value)}></textarea>
+              <button className="btn-pill primary" type="submit" style=${{ alignSelf: 'flex-start' }}>Submit Feedback</button>
+              ${fbStatus && html`<p style=${{ color: '#fff', fontWeight: 600 }}>${fbStatus}</p>`}
+            </form>
+          </section>
+        `}
+
+        ${tab === 'contact' && html`
+          <section className="page-card">
+            <div className="hero-badge">SUPPORT · KNIGHT LTD</div>
+            <h1>Contact Us</h1>
+            <p>Questions, partnership inquiries, DMCA notices, or API suggestions? Send a message or reach us directly on Telegram.</p>
+            <div style=${{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}>
+              <a className="eco-pill" href="https://t.me/knight_ltd" target="_blank" rel="noopener"><i className="fa-brands fa-telegram"></i> Telegram @knight_ltd</a>
+              <a className="eco-pill" href="https://youtube.com/@kinghtltd?si=y_uxbTuy21KtHN3O" target="_blank" rel="noopener"><i className="fa-brands fa-youtube"></i> YouTube</a>
+              <a className="eco-pill" href="https://knightltd.cyou/" target="_blank" rel="noopener">knightltd.cyou ↗</a>
+            </div>
+            <form className="form-stack" onSubmit=${submitContact}>
+              <input className="form-input" required placeholder="Your Name" value=${ctName} onInput=${(e) => setCtName(e.target.value)} />
+              <input className="form-input" type="email" required placeholder="Your Email" value=${ctEmail} onInput=${(e) => setCtEmail(e.target.value)} />
+              <input className="form-input" required placeholder="Subject" value=${ctSubj} onInput=${(e) => setCtSubj(e.target.value)} />
+              <textarea className="form-textarea" rows="5" required placeholder="Your message..." value=${ctMsg} onInput=${(e) => setCtMsg(e.target.value)}></textarea>
+              <button className="btn-pill primary" type="submit" style=${{ alignSelf: 'flex-start' }}>Send Message</button>
+              ${ctStatus && html`<p style=${{ color: '#fff', fontWeight: 600 }}>${ctStatus}</p>`}
+            </form>
+          </section>
+        `}
       </main>
 
       ${activeBlog && html`
@@ -510,11 +704,15 @@ function App() {
             </p>
           </div>
           <div>
-            <h4 style=${{ fontSize: '0.9rem', marginBottom: '10px' }}>Support & Community</h4>
+            <h4 style=${{ fontSize: '0.9rem', marginBottom: '10px' }}>Pages & Legal</h4>
             <div className="ecosystem-links">
+              <a className="eco-pill" href="/privacy-policy" onClick=${(e) => { e.preventDefault(); navigate('privacy'); }}>Privacy Policy</a>
+              <a className="eco-pill" href="/terms" onClick=${(e) => { e.preventDefault(); navigate('terms'); }}>Terms & Conditions</a>
+              <a className="eco-pill" href="/sitemap" onClick=${(e) => { e.preventDefault(); navigate('sitemap'); }}>Sitemap</a>
+              <a className="eco-pill" href="/feedback" onClick=${(e) => { e.preventDefault(); navigate('feedback'); }}>Feedback</a>
+              <a className="eco-pill" href="/contact" onClick=${(e) => { e.preventDefault(); navigate('contact'); }}>Contact Us</a>
               <a className="eco-pill" href="https://t.me/knight_ltd" target="_blank" rel="noopener"><i className="fa-brands fa-telegram"></i> Telegram</a>
               <a className="eco-pill" href="https://youtube.com/@kinghtltd?si=y_uxbTuy21KtHN3O" target="_blank" rel="noopener"><i className="fa-brands fa-youtube"></i> YouTube</a>
-              <a className="eco-pill" href="https://knightltd.cyou/" target="_blank" rel="noopener">Official Site</a>
             </div>
           </div>
           <div>

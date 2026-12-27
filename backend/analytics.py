@@ -10,6 +10,23 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path("/tmp/animeverse_data") if os.environ.get("VERCEL") else (BASE_DIR / "data")
 ANALYTICS_PATH = DATA_DIR / "analytics.json"
 CONFIG_PATH = DATA_DIR / "admin_config.json"
+SUBMISSIONS_PATH = DATA_DIR / "submissions.json"
+
+
+def save_submission(kind: str, payload: dict[str, Any]) -> None:
+    _ensure_dir()
+    items: list[dict[str, Any]] = []
+    if SUBMISSIONS_PATH.exists():
+        try:
+            items = json.loads(SUBMISSIONS_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            items = []
+    items.append({
+        "kind": kind,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        **{k: str(v)[:1000] for k, v in payload.items()},
+    })
+    SUBMISSIONS_PATH.write_text(json.dumps(items[-200:], ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def _ensure_dir() -> None:

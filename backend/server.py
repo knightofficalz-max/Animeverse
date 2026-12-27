@@ -172,6 +172,27 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
             analytics.save_admin_config(body)
             return self._send_json({"ok": True, "config": analytics.masked_admin_config()})
 
+        if parsed.path == "/api/feedback":
+            if not (body.get("message") or "").strip():
+                return self._send_json({"error": "Feedback message is required"}, 400)
+            analytics.save_submission("feedback", {
+                "rating": body.get("rating", "5"),
+                "category": body.get("category", "General"),
+                "message": body.get("message", ""),
+            })
+            return self._send_json({"ok": True, "message": "Thank you for your feedback!"})
+
+        if parsed.path == "/api/contact":
+            if not (body.get("email") or "").strip() or not (body.get("message") or "").strip():
+                return self._send_json({"error": "Email and message are required"}, 400)
+            analytics.save_submission("contact", {
+                "name": body.get("name", "Visitor"),
+                "email": body.get("email", ""),
+                "subject": body.get("subject", "Inquiry"),
+                "message": body.get("message", ""),
+            })
+            return self._send_json({"ok": True, "message": "Message received! We will reply soon."})
+
         if parsed.path == "/api/scene-search":
             image_url = (body.get("image_url") or "").strip()
             if not image_url:
