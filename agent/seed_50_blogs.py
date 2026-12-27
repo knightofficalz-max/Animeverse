@@ -10,8 +10,8 @@ from backend.env_loader import load_env  # noqa: E402
 
 load_env()
 
+from agent.html_blog_builder import update_blog_index, write_blog_html  # noqa: E402
 from agent.og_generator import generate_og_svg  # noqa: E402
-from backend.db import Database  # noqa: E402
 
 TOPICS = [
     ("upcoming-2026-shonen-lineup", "What the 2026 Shonen Lineup Actually Brings to the Table", "Upcoming News", "AniList", "https://anilist.co"),
@@ -86,13 +86,13 @@ You can check live scores, episode counts, and weekly airing times directly in A
 
 
 def seed() -> int:
-    db = Database()
     now = datetime.now(timezone.utc)
+    entries = []
     for idx, (slug, title, category, source_name, source_url) in enumerate(TOPICS, start=1):
         img_path = generate_og_svg(slug, title, category, index=idx)
         excerpt, content = build_article(title, category, source_name)
         pub = (now - timedelta(hours=idx * 6)).isoformat()
-        db.upsert_blog({
+        blog = {
             "slug": slug,
             "title": title,
             "excerpt": excerpt,
@@ -105,10 +105,12 @@ def seed() -> int:
             "source_name": source_name,
             "source_url": source_url,
             "read_time": 3 + (idx % 4),
-            "views": 120 + (51 - idx) * 17,
             "published_at": pub,
-        })
-    return db.count_blogs()
+        }
+        write_blog_html(blog)
+        entries.append(blog)
+    merged = update_blog_index(entries)
+    return len(merged)
 
 
 if __name__ == "__main__":

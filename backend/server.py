@@ -16,10 +16,9 @@ from backend.env_loader import load_env  # noqa: E402
 load_env()
 
 from backend import anime_services  # noqa: E402
-from backend.db import Database  # noqa: E402
+from agent.html_blog_builder import load_blog_index  # noqa: E402
 
 PUBLIC_DIR = BASE_DIR / "public"
-DB = Database()
 
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/svg+xml", ".svg")
@@ -71,8 +70,8 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
                 "status": "ok",
                 "app": os.environ.get("APP_NAME", "Animeverse"),
                 "url": os.environ.get("APP_URL", "https://animeverse.knightltd.cyou"),
-                "db_mode": DB.mode,
-                "blog_count": DB.count_blogs(),
+                "blog_storage": "static-html (public/blogs/post/)",
+                "blog_count": len(load_blog_index()),
                 "ai_agent_configured": bool(os.environ.get("GITHUB_TOKEN", "").strip()),
             })
 
@@ -104,17 +103,16 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
             return self._send_json({"items": anime_services.get_anime_themes(q("q", ""))})
 
         if path == "/api/blogs":
-            limit = min(int(q("limit", "50")), 100)
+            limit = min(int(q("limit", "60")), 200)
             offset = max(int(q("offset", "0")), 0)
-            blogs = DB.list_blogs(category=q("category", ""), search=q("q", ""), limit=limit, offset=offset)
-            return self._send_json({"total": DB.count_blogs(), "items": blogs})
-
-        if path.startswith("/api/blogs/"):
-            slug = urllib.parse.unquote(path[len("/api/blogs/"):]).strip("/")
-            blog = DB.get_blog(slug)
-            if not blog:
-                return self._send_json({"error": "Blog post not found"}, 404)
-            return self._send_json(blog)
+            cat = q("category", "").strip().lower()
+            search_q = q("q", "").strip().lower()
+            all_blogs = load_blog_index()
+            if cat and cat != "all":
+                all_blogs = [b for b in all_blogs if b.get("category", "").lower() == cat]
+            if search_q:
+                all_blogs = [b for b in all_blogs if search_q in b.get("title", "").lower() or search_q in b.get("excerpt", "").lower()]
+            return self._send_json({"total": len(all_blogs), "items": all_blogs[offset:offset + limit]})
 
         if path == "/robots.txt":
             app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
@@ -123,18 +121,14 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
 
         if path == "/sitemap.xml":
             app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
-            blogs = DB.list_blogs(limit=200)
+            blogs = load_blog_index()
             urls = [f"<url><loc>{app_url}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>"]
             for b in blogs:
-                loc = html.escape(f"{app_url}/blog/{b['slug']}")
+                loc = html.escape(f"{app_url}/blogs/post/{b['slug']}.html")
                 lastmod = html.escape((b.get("published_at") or "")[:10])
                 urls.append(f"<url><loc>{loc}</loc><lastmod>{lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>")
             xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>"
             return self._send_bytes(xml.encode("utf-8"), "application/xml; charset=utf-8")
-
-        if path.startswith("/blog/"):
-            slug = urllib.parse.unquote(path[len("/blog/"):]).strip("/")
-            return self._serve_spa_with_seo(slug)
 
         # Static file serving
         rel = path.lstrip("/") or "index.html"
@@ -174,35 +168,13 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
         if not index_path.exists():
             return self._send_bytes(b"<h1>Animeverse</h1>", "text/html; charset=utf-8", 200)
         page = index_path.read_text(encoding="utf-8")
-        if slug:
-            blog = DB.get_blog(slug)
-            if blog:
-                app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
-                title = html.escape(f"{blog['title']} — Animeverse")
-                desc = html.escape(blog["excerpt"])
-                og_img = html.escape(f"{app_url}{blog['og_image']}")
-                canonical = html.escape(f"{app_url}/blog/{blog['slug']}")
-                ld = json.dumps({
-                    "@context": "https://schema.org",
-                    "@type": "BlogPosting",
-                    "headline": blog["title"],
-                    "description": blog["excerpt"],
-                    "image": f"{app_url}{blog['og_image']}",
-                    "author": {"@type": "Person", "name": blog["author"]},
-                    "publisher": {"@type": "Organization", "name": "Animeverse by Knight LTD", "url": app_url},
-                    "datePublished": blog["published_at"],
-                    "mainEntityOfPage": f"{app_url}/blog/{blog['slug']}",
-                })
-                page = page.replace("<title>Animeverse — All-in-One Anime, Manga, Music & AI News Hub</title>", f"<title>{title}</title>")
-                page = page.replace('content="Discover seasonal and trending anime, manga, weekly schedules, soundtracks, scene search, and daily AI-curated anime news on Animeverse."', f'content="{desc}"')
-                page = page.replace('</head>', f'<link rel="canonical" href="{canonical}">\n<meta property="og:title" content="{title}">\n<meta property="og:description" content="{desc}">\n<meta property="og:image" content="{og_img}">\n<script type="application/ld+json">{ld}</script>\n</head>')
         return self._send_bytes(page.encode("utf-8"), "text/html; charset=utf-8", 200, cache="no-cache")
 
 
 def main() -> None:
     port = int(os.environ.get("PORT", "8080"))
     server = ThreadingHTTPServer(("0.0.0.0", port), AnimeverseHandler)
-    print(f"Animeverse server running on http://0.0.0.0:{port} (DB: {DB.mode})")
+    print(f"Animeverse server running on http://0.0.0.0:{port} (static HTML blogs: {len(load_blog_index())})")
     server.serve_forever()
 
 

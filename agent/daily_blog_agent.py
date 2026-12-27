@@ -14,9 +14,9 @@ from backend.env_loader import load_env  # noqa: E402
 
 load_env()
 
+from agent.html_blog_builder import load_blog_index, update_blog_index, write_blog_html  # noqa: E402
 from agent.og_generator import generate_og_svg  # noqa: E402
 from backend import anime_services  # noqa: E402
-from backend.db import Database  # noqa: E402
 
 HUMANIZER_SYSTEM_PROMPT = """You are an experienced anime journalist writing for Animeverse (animeverse.knightltd.cyou).
 Write a natural, engaging, human-sounding news article (350-500 words) about the anime provided.
@@ -106,22 +106,24 @@ def _fallback_article(anime: dict) -> dict:
 
 
 def run_daily_agent(count: int = 5) -> list[dict]:
-    db = Database()
-    existing_count = db.count_blogs()
+    existing = load_blog_index()
+    existing_slugs = {b["slug"] for b in existing}
+    existing_count = len(existing)
     candidates = anime_services.get_seasonal_upcoming("upcoming", limit=12)
     if len(candidates) < count:
         candidates.extend(anime_services.get_trending_anime(limit=10))
 
     created = []
+    new_entries = []
     date_tag = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-    for idx, anime in enumerate(candidates):
+    for anime in candidates:
         if len(created) >= count:
             break
         ai_data = _call_github_model(anime) or _fallback_article(anime)
         title = ai_data.get("title") or f"{anime.get('title')} Update"
         slug = f"{date_tag}-{_slugify(title)}"
-        if db.get_blog(slug):
+        if slug in existing_slugs:
             continue
         img_path = generate_og_svg(slug, title, ai_data.get("category", "Upcoming News"), index=existing_count + len(created) + 1)
         blog = {
@@ -137,12 +139,15 @@ def run_daily_agent(count: int = 5) -> list[dict]:
             "source_name": anime.get("source", "AniList / Jikan").upper(),
             "source_url": "https://animeverse.knightltd.cyou",
             "read_time": 3,
-            "views": 1,
             "published_at": datetime.now(timezone.utc).isoformat(),
         }
-        db.upsert_blog(blog)
-        created.append({"slug": slug, "title": title, "category": blog["category"]})
+        url = write_blog_html(blog)
+        new_entries.append(blog)
+        existing_slugs.add(slug)
+        created.append({"slug": slug, "url": url, "title": title, "category": blog["category"]})
 
+    if new_entries:
+        update_blog_index(new_entries)
     return created
 
 

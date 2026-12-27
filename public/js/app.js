@@ -124,12 +124,8 @@ function App() {
     setAgentMsg(`Published ${res.created_count || 0} new posts.`);
   };
 
-  const openBlog = async (slug) => {
-    const b = await api(`/api/blogs/${encodeURIComponent(slug)}`);
-    if (b && b.title) {
-      setActiveBlog(b);
-      window.history.pushState({}, '', `/blog/${slug}`);
-    }
+  const openBlog = (slug) => {
+    window.location.href = `/blogs/post/${encodeURIComponent(slug)}.html`;
   };
 
   const heroPool = trending.slice(0, 5);
