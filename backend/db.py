@@ -112,6 +112,34 @@ class Database:
         finally:
             conn.close()
 
+        # Auto-seed 50 initial blogs if database is empty
+        try:
+            if self.count_blogs() == 0:
+                from agent.seed_50_blogs import TOPICS, build_article
+                from datetime import timedelta
+                now = datetime.now(timezone.utc)
+                for idx, (slug, title, category, source_name, source_url) in enumerate(TOPICS, start=1):
+                    img_path = f"/assets/blogs/{slug}.svg"
+                    excerpt, content = build_article(title, category, source_name)
+                    self.upsert_blog({
+                        "slug": slug,
+                        "title": title,
+                        "excerpt": excerpt,
+                        "content": content,
+                        "category": category,
+                        "tags": [category, "Anime", "2026", source_name],
+                        "cover_image": img_path,
+                        "og_image": img_path,
+                        "author": "Animeverse Editorial",
+                        "source_name": source_name,
+                        "source_url": source_url,
+                        "read_time": 3 + (idx % 4),
+                        "views": 120 + (51 - idx) * 17,
+                        "published_at": (now - timedelta(hours=idx * 6)).isoformat(),
+                    })
+        except Exception:
+            pass
+
     def upsert_blog(self, blog: dict[str, Any]) -> None:
         existing = self.execute("SELECT id FROM blogs WHERE slug = $1", [blog["slug"]])
         if existing:
