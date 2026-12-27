@@ -105,6 +105,7 @@ function App() {
   const [agentMsg, setAgentMsg] = useState('');
 
   const [activeMedia, setActiveMedia] = useState(null);
+  const [activeWall, setActiveWall] = useState(null);
 
   const [fbRating, setFbRating] = useState('5');
   const [fbCat, setFbCat] = useState('UI / Design');
@@ -231,6 +232,9 @@ function App() {
       <div className="orbital-ring r2"></div>
       <div className="orbital-ring r3"></div>
     </div>
+    <div className="sparkle s1">✦</div>
+    <div className="sparkle s2">✦</div>
+    <div className="sparkle s3">✦</div>
 
     <div className="app-shell">
       <header className="navbar">
@@ -280,12 +284,27 @@ function App() {
         ${tab === 'discover' && html`
           <section className="hero-grid">
             <div className="hero-stage">
+              ${!currentHero && html`
+                <div className="skeleton" style=${{ position: 'absolute', inset: 0 }}></div>
+              `}
               ${currentHero && html`
                 <img className="hero-bg" src=${currentHero.banner || currentHero.cover} alt=${currentHero.title} />
                 <div className="hero-vignette"></div>
+                <div className="hero-float-badge">
+                  <i className="fa-solid fa-star"></i>
+                  <div>
+                    <strong>${currentHero.score || '8.8'}</strong>
+                    <span>${currentHero.format || 'TV'} · ${currentHero.episodes || '?'} EP</span>
+                  </div>
+                </div>
                 <div className="hero-content">
-                  <div className="hero-badge">#${slide + 1} TRENDING · ${currentHero.studio || 'ANIMEVERSE'}</div>
+                  <div className="hero-badge">#0${slide + 1} TRENDING · ${currentHero.studio || 'ANIMEVERSE'}</div>
                   <h1 className="hero-title">${currentHero.title}</h1>
+                  <div className="hero-meta-row">
+                    ${(currentHero.genres || []).slice(0, 3).map((g) => html`
+                      <span key=${g} className="hero-meta-pill">${g}</span>
+                    `)}
+                  </div>
                   <p className="hero-desc">${currentHero.synopsis}</p>
                   <div className="hero-actions">
                     <button className="btn-pill primary" onClick=${() => setActiveMedia(currentHero)}>
@@ -298,17 +317,26 @@ function App() {
                     `}
                   </div>
                 </div>
-                <div className="hero-controls">
-                  <button className="circle-btn" onClick=${() => setSlide((s) => (s - 1 + heroPool.length) % heroPool.length)}>
-                    <i className="fa-solid fa-arrow-left"></i>
-                  </button>
-                  <button className="circle-btn" onClick=${() => setSlide((s) => (s + 1) % heroPool.length)}>
-                    <i className="fa-solid fa-arrow-right"></i>
-                  </button>
-                  <div className="progress-line">
-                    <div className="progress-fill" style=${{ width: `${((slide + 1) / (heroPool.length || 1)) * 100}%` }}></div>
+                <div className="hero-bottom-bar">
+                  <div className="hero-controls">
+                    <button className="circle-btn" onClick=${() => setSlide((s) => (s - 1 + heroPool.length) % heroPool.length)}>
+                      <i className="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <button className="circle-btn" onClick=${() => setSlide((s) => (s + 1) % heroPool.length)}>
+                      <i className="fa-solid fa-arrow-right"></i>
+                    </button>
+                    <div className="progress-line">
+                      <div className="progress-fill" style=${{ width: `${((slide + 1) / (heroPool.length || 1)) * 100}%` }}></div>
+                    </div>
+                    <div className="slide-num">0${slide + 1}</div>
                   </div>
-                  <div className="slide-num">0${slide + 1}</div>
+                  <div className="hero-thumbs">
+                    ${heroPool.map((h, i) => html`
+                      <button key=${h.id} className=${`hero-thumb-btn ${i === slide ? 'active' : ''}`} onClick=${() => setSlide(i)} title=${h.title}>
+                        <img src=${h.cover} alt=${h.title} />
+                      </button>
+                    `)}
+                  </div>
                 </div>
               `}
             </div>
@@ -478,12 +506,15 @@ function App() {
             </div>
             <div className="grid-cards">
               ${gallery.map((g, i) => html`
-                <a key=${i} href=${g.url} target="_blank" rel="noopener" className="media-card">
-                  <img src=${g.url} alt=${g.artist} loading="lazy" />
-                  <div className="media-body">
-                    <div className="media-sub"><span>${g.source}</span><span>${g.artist}</span></div>
+                <article key=${i} className="media-card" onClick=${() => setActiveWall(g)}>
+                  <div className="media-poster-wrap">
+                    <img src=${g.url} alt=${g.artist} loading="lazy" />
+                    <span className="media-pill-float">${g.source}</span>
                   </div>
-                </a>
+                  <div className="media-body">
+                    <div className="media-sub"><span>${g.artist}</span><span>HD ↗</span></div>
+                  </div>
+                </article>
               `)}
             </div>
           </section>
@@ -697,6 +728,24 @@ function App() {
             <h2 style=${{ fontSize: '1.8rem', fontWeight: 800, marginBottom: '16px', lineHeight: 1.15 }}>${activeBlog.title}</h2>
             <div style=${{ color: '#d4d4d4', lineHeight: 1.7, whiteSpace: 'pre-line', fontSize: '0.96rem' }}>${activeBlog.content}</div>
           </article>
+        </div>
+      `}
+
+      ${activeWall && html`
+        <div className="modal-backdrop" onClick=${() => setActiveWall(null)}>
+          <div className="modal-card" style=${{ maxWidth: '920px' }} onClick=${(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick=${() => setActiveWall(null)}>✕</button>
+            <img src=${activeWall.url} alt=${activeWall.artist} style=${{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: '14px', background: '#000' }} />
+            <div style=${{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <strong>${activeWall.source}</strong>
+                <span style=${{ color: 'var(--muted)', marginLeft: '10px', fontSize: '0.86rem' }}>${activeWall.artist}</span>
+              </div>
+              <a className="btn-pill primary" href=${activeWall.url} target="_blank" rel="noopener" download>
+                <i className="fa-solid fa-download"></i> Open Full HD
+              </a>
+            </div>
+          </div>
         </div>
       `}
 
