@@ -686,9 +686,23 @@ function App() {
             <div className="blog-grid">
               ${themes.map((t, idx) => html`
                 <div key=${idx} className="blog-card" style=${{ padding: '18px' }}>
+                  <div style=${{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <span style=${{ fontSize: '0.72rem', color: 'var(--muted)', textTransform: 'uppercase' }}>${t.slug}</span>
+                    ${t.youtube_id && html`
+                      <button className="chip active" onClick=${() => setActiveTrailer(`https://www.youtube.com/embed/${t.youtube_id}?autoplay=1`)}>
+                        <i className="fa-solid fa-play"></i> Play
+                      </button>
+                    `}
+                  </div>
                   <h3>${t.anime}</h3>
-                  <p>${t.slug} · ${t.song}</p>
-                  ${t.video && html`<video controls preload="none" style=${{ width: '100%', marginTop: '12px', borderRadius: '10px' }} src=${t.video}></video>`}
+                  <p style=${{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: '4px' }}>${t.song}</p>
+                  ${t.video && html`<video controls preload="none" style=${{ width: '100%', marginTop: '12px' }} src=${t.video}></video>`}
+                  ${!t.video && t.cover && html`
+                    <img src=${t.cover} alt=${t.anime} style=${{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', marginTop: '12px', cursor: 'pointer' }} onClick=${() => t.youtube_id ? setActiveTrailer(`https://www.youtube.com/embed/${t.youtube_id}?autoplay=1`) : window.open(t.youtube_search, '_blank')} />
+                  `}
+                  ${t.youtube_search && html`
+                    <a className="section-link" href=${t.youtube_search} target="_blank" rel="noopener" style=${{ marginTop: '10px', display: 'inline-block' }}>Search Full OP/ED on YouTube ↗</a>
+                  `}
                 </div>
               `)}
             </div>

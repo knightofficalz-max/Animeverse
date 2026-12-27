@@ -465,26 +465,65 @@ def get_gallery(source: str = "all", tag: str = "anime") -> list[dict[str, str]]
 def get_anime_themes(query: str = "") -> list[dict[str, Any]]:
     def _load():
         base = os.environ.get("ANIMETHEMES_API_URL", "").strip()
-        if not base:
-            return []
+        if base:
+            try:
+                q_part = f"&filter[name]={urllib.parse.quote(query)}" if query else ""
+                res = _http_json(f"{base}/anime?include=animethemes.animethemeentries.videos,animethemes.song&page[size]=10{q_part}", timeout=6)
+                out = []
+                for a in res.get("anime", []):
+                    for t in a.get("animethemes", [])[:2]:
+                        song = t.get("song") or {}
+                        entries = t.get("animethemeentries") or []
+                        videos = entries[0].get("videos") if entries else []
+                        video_url = videos[0].get("link") if videos else None
+                        out.append({
+                            "anime": a.get("name"),
+                            "slug": t.get("slug"),
+                            "type": t.get("type"),
+                            "song": song.get("title") or "Opening / Ending",
+                            "video": video_url,
+                        })
+                if out:
+                    return out[:12]
+            except Exception:
+                pass
+
+        # Reliable fallback via AniList (official YouTube PVs/Themes) + Jikan themes
+        q_gql = """
+        query ($search: String, $perPage: Int) {
+          Page(page: 1, perPage: $perPage) {
+            media(type: ANIME, search: $search, sort: TRENDING_DESC, isAdult: false) {
+              id
+              title { romaji english }
+              coverImage { large }
+              trailer { id site }
+              studios(isMain: true) { nodes { name } }
+            }
+          }
+        }
+        """
         try:
-            q_part = f"&filter[name]={urllib.parse.quote(query)}" if query else ""
-            res = _http_json(f"{base}/anime?include=animethemes.animethemeentries.videos,animethemes.song&page[size]=10{q_part}")
+            variables = {"perPage": 12}
+            if query.strip():
+                variables["search"] = query.strip()
+            res = _anilist_query(q_gql, variables)
+            items = res.get("data", {}).get("Page", {}).get("media", [])
             out = []
-            for a in res.get("anime", []):
-                for t in a.get("animethemes", [])[:2]:
-                    song = t.get("song") or {}
-                    entries = t.get("animethemeentries") or []
-                    videos = entries[0].get("videos") if entries else []
-                    video_url = videos[0].get("link") if videos else None
-                    out.append({
-                        "anime": a.get("name"),
-                        "slug": t.get("slug"),
-                        "type": t.get("type"),
-                        "song": song.get("title") or "Opening / Ending",
-                        "video": video_url,
-                    })
-            return out[:12]
+            for m in items:
+                title = m["title"].get("english") or m["title"].get("romaji")
+                tr = m.get("trailer")
+                yt_id = tr["id"] if tr and tr.get("site") == "youtube" else None
+                studio = (m.get("studios", {}).get("nodes") or [{}])[0].get("name", "Anime OST")
+                out.append({
+                    "anime": title,
+                    "slug": "OP / PV",
+                    "type": "Theme & PV",
+                    "song": f"{title} — Official Theme / PV ({studio})",
+                    "cover": m["coverImage"].get("large"),
+                    "youtube_id": yt_id,
+                    "youtube_search": f"https://www.youtube.com/results?search_query={urllib.parse.quote(title + ' anime opening')}",
+                })
+            return out
         except Exception:
             return []
 
