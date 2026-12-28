@@ -24,8 +24,12 @@ jobs:
       - name: Run GitHub AI Blog Agent (5 daily static HTML posts)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XKIRO_API_URL: ${{ secrets.XKIRO_API_URL }}
+          XKIRO_API_KEY: ${{ secrets.XKIRO_API_KEY }}
           GITHUB_AI_ENDPOINT: https://models.inference.ai.azure.com/chat/completions
-          GITHUB_AI_MODEL: gpt-4o-mini
+          GITHUB_AI_MODEL: ${{ vars.AI_MODEL || 'gpt-4o-mini' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           APP_URL: https://animeverse.knightltd.cyou
           ANILIST_API_URL: https://graphql.anilist.co
           JIKAN_API_URL: https://api.jikan.moe/v4

@@ -20,6 +20,8 @@ function AdminApp() {
     ai_model: 'gpt-4o-mini',
     daily_blog_count: 5,
     cpm_usd: 2.5,
+    telegram_bot_token: '',
+    telegram_chat_id: '',
   });
   const [blogs, setBlogs] = useState([]);
   const [statusMsg, setStatusMsg] = useState('');
@@ -167,16 +169,36 @@ function AdminApp() {
           </div>
           <div style=${{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
             <div className="field">
-              <label>Model</label>
+              <label>Model Preset</label>
+              <select value=${['gpt-4o-mini', 'gpt-4o', 'Meta-Llama-3.3-70B-Instruct', 'DeepSeek-R1', 'Mistral-large-2407'].includes(cfg.ai_model) ? cfg.ai_model : 'custom'} onChange=${(e) => { if (e.target.value !== 'custom') setCfg({ ...cfg, ai_model: e.target.value }); }}>
+                <option value="gpt-4o-mini">gpt-4o-mini</option>
+                <option value="gpt-4o">gpt-4o</option>
+                <option value="Meta-Llama-3.3-70B-Instruct">Llama-3.3-70B-Instruct</option>
+                <option value="DeepSeek-R1">DeepSeek-R1</option>
+                <option value="Mistral-large-2407">Mistral-large-2407</option>
+                <option value="custom">Custom Model</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>Model Name (Editable)</label>
               <input value=${cfg.ai_model} onInput=${(e) => setCfg({ ...cfg, ai_model: e.target.value })} />
             </div>
             <div className="field">
-              <label>Daily Blogs</label>
-              <input type="number" min="1" max="20" value=${cfg.daily_blog_count} onInput=${(e) => setCfg({ ...cfg, daily_blog_count: e.target.value })} />
+              <label>Daily Blogs / CPM ($)</label>
+              <div style=${{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                <input type="number" min="1" max="20" value=${cfg.daily_blog_count} onInput=${(e) => setCfg({ ...cfg, daily_blog_count: e.target.value })} title="Daily Blogs" />
+                <input type="number" step="0.1" min="0" value=${cfg.cpm_usd} onInput=${(e) => setCfg({ ...cfg, cpm_usd: e.target.value })} title="CPM USD" />
+              </div>
+            </div>
+          </div>
+          <div style=${{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="field">
+              <label>Telegram Bot Token</label>
+              <input type="password" value=${cfg.telegram_bot_token || ''} onInput=${(e) => setCfg({ ...cfg, telegram_bot_token: e.target.value })} placeholder="123456:ABC-DEF..." />
             </div>
             <div className="field">
-              <label>CPM ($ USD)</label>
-              <input type="number" step="0.1" min="0" value=${cfg.cpm_usd} onInput=${(e) => setCfg({ ...cfg, cpm_usd: e.target.value })} />
+              <label>Telegram Channel / Chat ID</label>
+              <input value=${cfg.telegram_chat_id || ''} onInput=${(e) => setCfg({ ...cfg, telegram_chat_id: e.target.value })} placeholder="@knight_ltd or -100..." />
             </div>
           </div>
           <button className="btn-pill primary" type="submit" disabled=${busy}>Save Configuration</button>

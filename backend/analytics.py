@@ -42,6 +42,8 @@ def load_admin_config() -> dict[str, Any]:
         "ai_model": os.environ.get("XKIRO_MODEL") or os.environ.get("GITHUB_AI_MODEL", "gpt-4o-mini"),
         "daily_blog_count": int(os.environ.get("DAILY_BLOG_COUNT", "5")),
         "cpm_usd": float(os.environ.get("DEFAULT_CPM_USD", "2.50")),
+        "telegram_bot_token": os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+        "telegram_chat_id": os.environ.get("TELEGRAM_CHAT_ID", ""),
     }
     if CONFIG_PATH.exists():
         try:
@@ -54,13 +56,14 @@ def load_admin_config() -> dict[str, Any]:
 
 def save_admin_config(updates: dict[str, Any]) -> dict[str, Any]:
     cfg = load_admin_config()
-    for key in ("ai_provider", "ai_endpoint", "ai_model"):
+    for key in ("ai_provider", "ai_endpoint", "ai_model", "telegram_chat_id"):
         if key in updates and isinstance(updates[key], str):
             cfg[key] = updates[key].strip()
-    if "ai_api_key" in updates and isinstance(updates["ai_api_key"], str):
-        val = updates["ai_api_key"].strip()
-        if val and not val.startswith("****"):
-            cfg["ai_api_key"] = val
+    for secret_key in ("ai_api_key", "telegram_bot_token"):
+        if secret_key in updates and isinstance(updates[secret_key], str):
+            val = updates[secret_key].strip()
+            if val and not val.startswith("****"):
+                cfg[secret_key] = val
     if "daily_blog_count" in updates:
         cfg["daily_blog_count"] = max(1, min(int(updates["daily_blog_count"]), 20))
     if "cpm_usd" in updates:
@@ -73,8 +76,14 @@ def save_admin_config(updates: dict[str, Any]) -> dict[str, Any]:
 def masked_admin_config() -> dict[str, Any]:
     cfg = load_admin_config()
     key = cfg.get("ai_api_key", "")
-    masked = f"****{key[-4:]}" if len(key) > 4 else ("****" if key else "")
-    return {**cfg, "ai_api_key": masked, "has_api_key": bool(key)}
+    tg = cfg.get("telegram_bot_token", "")
+    return {
+        **cfg,
+        "ai_api_key": f"****{key[-4:]}" if len(key) > 4 else ("****" if key else ""),
+        "telegram_bot_token": f"****{tg[-4:]}" if len(tg) > 4 else ("****" if tg else ""),
+        "has_api_key": bool(key),
+        "has_telegram": bool(tg and cfg.get("telegram_chat_id")),
+    }
 
 
 def _load_analytics() -> dict[str, Any]:

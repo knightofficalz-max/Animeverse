@@ -150,7 +150,42 @@ def run_daily_agent(count: int = 5) -> list[dict]:
 
     if new_entries:
         update_blog_index(new_entries)
+        _notify_telegram(created)
     return created
+
+
+def _notify_telegram(created: list[dict]) -> None:
+    """Send new blog URLs to configured Telegram channel/bot."""
+    from backend.analytics import load_admin_config
+    cfg = load_admin_config()
+    bot_token = (cfg.get("telegram_bot_token") or os.environ.get("TELEGRAM_BOT_TOKEN", "")).strip()
+    chat_id = (cfg.get("telegram_chat_id") or os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
+    if not bot_token or not chat_id or not created:
+        return
+
+    app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
+    lines = ["📰 *Animeverse — New AI Blogs Published*\n"]
+    for item in created:
+        full_url = f"{app_url}{item['url']}"
+        lines.append(f"• *{item['title']}* ({item['category']})\n{full_url}")
+
+    payload = json.dumps({
+        "chat_id": chat_id,
+        "text": "\n".join(lines),
+        "parse_mode": "Markdown",
+        "disable_web_page_preview": False,
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{bot_token}/sendMessage",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(req, timeout=10).close()
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":
