@@ -151,8 +151,54 @@ class AnimeverseHandler(BaseHTTPRequestHandler):
 
         if path == "/robots.txt":
             app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
-            txt = f"User-agent: *\nAllow: /\nSitemap: {app_url}/sitemap.xml\n"
+            txt = f"User-agent: *\nAllow: /\nSitemap: {app_url}/sitemap.xml\n# LLMs: {app_url}/llms.txt\n"
             return self._send_bytes(txt.encode("utf-8"), "text/plain; charset=utf-8")
+
+        if path == "/llms.txt":
+            app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
+            blogs = load_blog_index()
+            lines = [
+                "# Animeverse",
+                "",
+                f"> Animeverse ({app_url}) is an all-in-one anime, manga, soundtrack, wallpaper, scene-search, and anime news platform by Knight LTD (https://knightltd.cyou/).",
+                "",
+                "## Core Sections",
+                f"- [Discover & Trending]({app_url}/): Trending anime, top airing, upcoming releases, anime movies, and Studio Ghibli archive.",
+                f"- [Watch Official Anime]({app_url}/watch): Official streaming episodes, YouTube PVs, Crunchyroll, Netflix, and Muse Asia links.",
+                f"- [Weekly Airing Schedule]({app_url}/schedule): Daily simulcast airing timetable.",
+                f"- [Multi-API Search]({app_url}/search): Search anime, manga (with MangaDex chapter reader), and characters.",
+                f"- [SFW Wallpapers & Art]({app_url}/gallery): Curated SFW wallpapers from Wallhaven, Konachan, Danbooru, Zerochan, Nekos.best, and Waifu.im.",
+                f"- [AnimeThemes Music]({app_url}/music): Anime opening and ending themes and PVs.",
+                f"- [Scene AI Search]({app_url}/scene-search): Identify anime episodes and timestamps from screenshots via trace.moe.",
+                f"- [Anime News & Editorial]({app_url}/blogs): Daily AI-curated and editorial anime articles.",
+                "",
+                "## Latest Anime News & Guides",
+            ]
+            for b in blogs[:60]:
+                lines.append(f"- [{b['title']}]({app_url}/blogs/post/{b['slug']}.html): {b['excerpt']}")
+            lines += [
+                "",
+                "## Support, Legal & Sitemaps",
+                f"- [XML Sitemap]({app_url}/sitemap.xml)",
+                f"- [HTML Sitemap]({app_url}/sitemap)",
+                f"- [Privacy Policy]({app_url}/privacy-policy)",
+                f"- [Terms & Conditions]({app_url}/terms)",
+                f"- [Feedback]({app_url}/feedback)",
+                f"- [Contact Us]({app_url}/contact)",
+                "- [Telegram](https://t.me/knight_ltd)",
+                "- [YouTube](https://youtube.com/@kinghtltd?si=y_uxbTuy21KtHN3O)",
+                "",
+                "## Knight LTD Ecosystem",
+                "- [Knight LTD](https://knightltd.cyou/): Free PDF, audio & developer tools.",
+                "- [KairoHub](https://kairohub.knightltd.cyou/): Curated shopping finds and buying guides in India.",
+                "- [KairoSEO](https://kairoseo.knightltd.cyou/): Live URL & source SEO + AI/GEO auditor.",
+                "- [TempMail](https://tempmail.knightltd.cyou/): Disposable @kairohex.cv inbox & API.",
+                "- [KairoTyper](https://kairotyper.knightltd.cyou/): Classic book typing practice.",
+                "- [KairoPlay](https://kairoplay.knightltd.cyou/): Browser games with friends.",
+                "- [KairoVaani](https://kairovaani.knightltd.cyou/): Text-to-speech tools.",
+                "",
+            ]
+            return self._send_bytes("\n".join(lines).encode("utf-8"), "text/plain; charset=utf-8", cache="public, max-age=3600")
 
         if path == "/sitemap.xml":
             app_url = os.environ.get("APP_URL", "https://animeverse.knightltd.cyou").rstrip("/")
