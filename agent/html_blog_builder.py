@@ -68,7 +68,7 @@ def write_blog_html(blog: dict[str, Any]) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{title_esc} — Animeverse</title>
   <meta name="description" content="{excerpt_esc}" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="{canonical}" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Animeverse by Knight LTD" />
@@ -85,19 +85,21 @@ def write_blog_html(blog: dict[str, Any]) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/styles.css?v=20" />
   <script type="application/ld+json">{ld_json}</script>
   <style>
     .post-wrap {{ max-width: 860px; margin: 42px auto 64px; padding: 0 24px; position: relative; z-index: 1; }}
     .post-back {{ display: inline-flex; align-items: center; gap: 8px; margin-bottom: 24px; font-size: 0.86rem; color: var(--muted); }}
     .post-back:hover {{ color: var(--ink); }}
-    .post-cover {{ width: 100%; border-radius: 18px; border: 1px solid var(--border); margin-bottom: 26px; }}
+    .post-cover {{ width: 100%; border-radius: 18px; border: 1px solid var(--hairline); margin-bottom: 26px; aspect-ratio: 16/9; object-fit: cover; }}
     .post-title {{ font-size: clamp(1.9rem, 4vw, 2.9rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 14px; }}
-    .post-meta {{ display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.84rem; color: var(--muted); margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }}
+    .post-meta {{ display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.84rem; color: var(--muted); margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--hairline); }}
     .post-body {{ font-size: 1.04rem; line-height: 1.75; color: #dcdcdc; }}
     .post-body h2 {{ font-size: 1.4rem; font-weight: 800; color: #fff; margin: 32px 0 12px; }}
     .post-body p {{ margin-bottom: 18px; }}
+    .post-body a {{ color: #fff; text-decoration: underline; }}
     .post-tags {{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }}
+    .post-cta-box {{ margin-top: 36px; padding: 22px; border: 1px solid var(--hairline-strong); background: var(--surface); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }}
   </style>
 </head>
 <body>
@@ -110,14 +112,16 @@ def write_blog_html(blog: dict[str, Any]) -> str:
       <a href="/" class="brand"><img src="/assets/logo.png" alt="Animeverse" /><span>ANIMEVERSE</span></a>
       <nav class="nav-links">
         <a href="/" class="nav-btn">Home</a>
-        <a href="/#blogs" class="nav-btn active">All Blogs</a>
+        <a href="/wallpapers" class="nav-btn">Wallpapers</a>
+        <a href="/watch" class="nav-btn">Watch</a>
+        <a href="/blogs" class="nav-btn active">All Blogs</a>
         <a href="https://knightltd.cyou/" class="nav-btn" target="_blank" rel="noopener">Knight LTD ↗</a>
       </nav>
     </div>
   </header>
 
   <main class="post-wrap">
-    <a href="/" class="post-back"><i class="fa-solid fa-arrow-left"></i> Back to Animeverse</a>
+    <a href="/blogs" class="post-back"><i class="fa-solid fa-arrow-left"></i> Back to All Blogs</a>
     <img class="post-cover" src="{html.escape(blog['cover_image'])}" alt="{title_esc}" />
     <div class="hero-badge">{cat_esc}</div>
     <h1 class="post-title">{title_esc}</h1>
@@ -131,6 +135,16 @@ def write_blog_html(blog: dict[str, Any]) -> str:
       {body_html}
     </article>
     <div class="post-tags">{tags_html}</div>
+    <div class="post-cta-box">
+      <div>
+        <h3 style="font-size:1.05rem;font-weight:800;margin-bottom:4px">Explore 600+ HD &amp; 4K Anime Wallpapers</h3>
+        <p style="color:var(--muted);font-size:0.86rem">Search Tanjiro, Demon Slayer, Studio Ghibli, Evangelion, Bocchi, Christmas anime &amp; more.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn-pill primary" href="/wallpapers">Browse Wallpapers</a>
+        <a class="btn-pill ghost" href="https://knightltd.cyou/tools/?category=image#category-image" target="_blank" rel="noopener">Resize Images Free ↗</a>
+      </div>
+    </div>
   </main>
 
   <footer class="footer">
@@ -190,6 +204,7 @@ def update_blog_index(new_entries: list[dict[str, Any]]) -> list[dict[str, Any]]
             "author": entry.get("author", "Animeverse Editorial"),
             "source_name": entry.get("source_name", "AniList"),
             "read_time": entry.get("read_time", 4),
+            "views": entry.get("views", 0),
             "published_at": entry.get("published_at", ""),
         }
         by_slug[entry["slug"]] = compact

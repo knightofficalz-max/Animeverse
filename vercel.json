@@ -5,7 +5,11 @@
       "src": "api/index.py",
       "use": "@vercel/python",
       "config": {
-        "includeFiles": ["public/index.html", "public/blogs/index.json"]
+        "includeFiles": [
+          "public/index.html",
+          "public/blogs/index.json",
+          "public/wallpapers/index.json"
+        ]
       }
     },
     { "src": "public/**", "use": "@vercel/static" }
@@ -15,9 +19,33 @@
     { "src": "/css/(.*)", "dest": "/public/css/$1" },
     { "src": "/js/(.*)", "dest": "/public/js/$1" },
     { "src": "/fonts/(.*)", "dest": "/public/fonts/$1" },
+    { "src": "/wallpapers/index.json", "dest": "/public/wallpapers/index.json" },
+    { "src": "/wallpaper/(.*)", "dest": "/public/wallpaper/$1" },
     { "src": "/admin", "dest": "/public/admin.html" },
     { "src": "/blogs/post/([^./]+)$", "dest": "/public/blogs/post/$1.html" },
     { "src": "/blogs/(.*)", "dest": "/public/blogs/$1" },
     { "src": "/(.*)", "dest": "/api/index.py" }
+  ],
+  "headers": [
+    {
+      "source": "/wallpapers/index.json",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=600" }
+      ]
+    },
+    {
+      "source": "/wallpaper/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    }
   ]
 }

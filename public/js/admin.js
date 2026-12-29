@@ -3,12 +3,20 @@ const { createRoot } = window.ReactDOM;
 const html = window.htm.bind(window.React.createElement);
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
+  const token = sessionStorage.getItem('av_admin_token') || '';
+  const headers = { ...(opts.headers || {}) };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401 && path !== '/api/admin/login') {
+    sessionStorage.removeItem('av_admin');
+    sessionStorage.removeItem('av_admin_token');
+    throw new Error('Session expired. Please log in again.');
+  }
   return res.json();
 }
 
 function AdminApp() {
-  const [authed, setAuthed] = useState(() => sessionStorage.getItem('av_admin') === '1');
+  const [authed, setAuthed] = useState(() => Boolean(sessionStorage.getItem('av_admin_token')));
   const [password, setPassword] = useState('');
   const [authErr, setAuthErr] = useState('');
 
@@ -28,14 +36,19 @@ function AdminApp() {
   const [busy, setBusy] = useState(false);
 
   const loadAll = async () => {
-    const [s, c, b] = await Promise.all([
-      api('/api/admin/stats'),
-      api('/api/admin/config'),
-      api('/api/blogs?limit=15'),
-    ]);
-    setStats(s);
-    if (c && c.ai_provider) setCfg(c);
-    setBlogs(b.items || []);
+    try {
+      const [s, c, b] = await Promise.all([
+        api('/api/admin/stats'),
+        api('/api/admin/config'),
+        api('/api/blogs?limit=15'),
+      ]);
+      setStats(s);
+      if (c && c.ai_provider) setCfg(c);
+      setBlogs(b.items || []);
+    } catch (err) {
+      setStatusMsg(err.message || 'Auth required');
+      setAuthed(false);
+    }
   };
 
   useEffect(() => {
@@ -49,8 +62,9 @@ function AdminApp() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password }),
     });
-    if (res.ok) {
+    if (res.ok && res.token) {
       sessionStorage.setItem('av_admin', '1');
+      sessionStorage.setItem('av_admin_token', res.token);
       setAuthed(true);
       setAuthErr('');
     } else {
@@ -118,7 +132,7 @@ function AdminApp() {
           <button className="nav-btn active" onClick=${runAgentNow} disabled=${busy}>
             <i className="fa-solid fa-robot"></i> Run AI Agent (+${cfg.daily_blog_count})
           </button>
-          <button className="nav-btn" onClick=${() => { sessionStorage.removeItem('av_admin'); setAuthed(false); }}>Logout</button>
+          <button className="nav-btn" onClick=${() => { sessionStorage.removeItem('av_admin'); sessionStorage.removeItem('av_admin_token'); setAuthed(false); }}>Logout</button>
         </div>
       </div>
     </header>
